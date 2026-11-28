@@ -1,11 +1,7 @@
-import {
-  SYNC_AFTER_EDIT_MS,
-  SYNC_ON_RETURN_MIN_MS,
-  SYNC_POLL_MS,
-} from '../config';
 import {hasDriveAccess, useGoogle} from '../google/auth';
 import * as drive from '../google/drive';
 import {navigate} from '../router';
+import {syncTriggers} from '../saving/sync_runner';
 import type {IndexedDbStorage} from '../storage/storage';
 import {useStore} from '../store';
 import {toast} from '../toast';
@@ -46,20 +42,13 @@ export function setUpSync(storage: IndexedDbStorage) {
   });
   runner = r;
   const on = () => useGoogle.getState().driveSync;
-  let lastSync = 0;
-  const sync = () => {
-    if (!on()) return;
-    lastSync = Date.now();
-    void r.sync();
-  };
-
-  let editTimer: number | undefined;
-  useStore.subscribe((s, prev) => {
-    if (s.data === prev.data) return;
-    // The sync's own result isn't an edit.
-    if (r.isOwnChange(s.data) || !on()) return;
-    window.clearTimeout(editTimer);
-    editTimer = window.setTimeout(sync, SYNC_AFTER_EDIT_MS);
+  const sync = syncTriggers({
+    runner: r,
+    on,
+    subscribeData: listener =>
+      useStore.subscribe((s, prev) => {
+        if (s.data !== prev.data) listener(s.data);
+      }),
   });
 
   useSync.subscribe((s, prev) => {
@@ -80,20 +69,6 @@ export function setUpSync(storage: IndexedDbStorage) {
       }
     } else if (s.token !== prev.token && hasDriveAccess(s.token)) sync();
   });
-
-  const onReturn = () => {
-    if (
-      document.visibilityState === 'visible' &&
-      Date.now() - lastSync > SYNC_ON_RETURN_MIN_MS
-    )
-      sync();
-  };
-  document.addEventListener('visibilitychange', onReturn);
-  window.addEventListener('focus', onReturn);
-  window.addEventListener('online', sync);
-  window.setInterval(() => {
-    if (document.visibilityState === 'visible') sync();
-  }, SYNC_POLL_MS);
 
   if (on()) sync();
   else useSync.setState({status: {kind: 'off'}});
