@@ -3,6 +3,8 @@ import {
   addDays,
   countdown,
   daysBetween,
+  formatClock,
+  formatDateTime,
   isISODate,
   isoWeek,
   monthGrid,
@@ -13,6 +15,13 @@ import {
 } from './dates';
 
 describe('dates', () => {
+  it('formats moments in 24 hours, whatever the browser’s locale', () => {
+    const d = new Date(2026, 9, 14, 18, 5);
+    expect(formatClock(d)).toBe('18:05');
+    expect(formatDateTime(d)).toBe('14 Oct 2026, 18:05');
+    expect(formatClock(new Date(2026, 0, 1, 0, 0))).toBe('00:00');
+  });
+
   it('treats Monday as the first weekday', () => {
     expect(weekdayIndex('2026-10-05')).toBe(0); // Monday
     expect(weekdayIndex('2026-10-11')).toBe(6); // Sunday

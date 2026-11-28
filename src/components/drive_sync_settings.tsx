@@ -8,6 +8,7 @@ import {
 import {useState, type ReactNode} from 'react';
 import {DRIVE_SCOPE, useGoogle} from '../google/auth';
 import {copyDetails, fileDetails, type FileDetails} from '../google/drive';
+import {formatClock, formatDateTime} from '../model/dates';
 import {SCHEMA_VERSION} from '../storage/codec';
 import {downloadJson} from '../storage/storage';
 import {useStore} from '../store';
@@ -17,10 +18,7 @@ import {syncNow} from '../sync/setup';
 import {useUi} from '../ui';
 
 function time(ms: number) {
-  return new Date(ms).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatClock(new Date(ms));
 }
 
 /** Settings → Google Drive sync: on/off for this device, status, and the first-sync choice. */
@@ -178,10 +176,7 @@ function FirstSyncChoice({
 }: {
   drive: {projects: number; items: number; modifiedTime: string};
 }) {
-  const saved = new Date(drive.modifiedTime).toLocaleString([], {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const saved = formatDateTime(new Date(drive.modifiedTime));
   return (
     <div className="space-y-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-[13px]">
       <p>
@@ -292,7 +287,7 @@ function FileRows({file, note}: {file: FileDetails; note: string}) {
       </dd>
       <dt className="text-dim">Last changed</dt>
       <dd className="tabular-nums">
-        {new Date(file.modifiedTime).toLocaleString()}
+        {formatDateTime(new Date(file.modifiedTime))}
       </dd>
       <dt className="text-dim">Drive version</dt>
       <dd className="tabular-nums">{file.version}</dd>

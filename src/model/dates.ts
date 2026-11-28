@@ -86,6 +86,16 @@ export function shortDate(s: ISODate): string {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 }
 
+/** A moment's time of day, "18:58". */
+export function formatClock(d: Date): string {
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** A moment as "14 Oct 2026, 18:58". */
+export function formatDateTime(d: Date): string {
+  return `${shortDate(toISODate(d))} ${d.getFullYear()}, ${formatClock(d)}`;
+}
+
 export function monthName(key: string): string {
   const [y, m] = key.split('-').map(Number);
   return `${MONTH_NAMES[m - 1]} ${y}`;
