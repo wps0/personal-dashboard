@@ -1,6 +1,11 @@
 import {create} from 'zustand';
 import type {ApiCalendar} from './events';
-import {DRIVE_SCOPE, loadGis} from './gis';
+import {
+  BUILT_IN_CLIENT_ID,
+  DRIVE_SCOPE,
+  GOOGLE_PREFS_KEY,
+  loadGis,
+} from './gis';
 
 /**
  * Read-only by design, and the narrowest scopes that do the job (least privilege).
@@ -23,10 +28,8 @@ export {DRIVE_SCOPE};
  */
 export const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks.readonly';
 
-const PREFS_KEY = 'personal-dashboard/google';
+const PREFS_KEY = GOOGLE_PREFS_KEY;
 const TOKEN_KEY = 'personal-dashboard/google-token';
-/** Built in by the deploy (a repository variable); one set in Settings wins. */
-const BUILT_IN_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 type Status = 'signed-out' | 'signing-in' | 'signed-in' | 'expired' | 'error';
 
 interface Prefs {
