@@ -50,7 +50,7 @@ import {
   KIND_OPTIONS,
   URGENCY_CLASS,
 } from '../format';
-import {countdown, shortDate} from '../model/dates';
+import {countdown, formatDateTime, shortDate} from '../model/dates';
 import {useLatest, useMediaQuery, useToday} from '../hooks';
 import {ProjectTasks} from '../components/phone/project_tasks';
 import {
@@ -1446,11 +1446,7 @@ function LogEntryRow({
       useStore.getState().updateLog(projectId, entry.id, text.trim());
     setEditing(false);
   };
-  const stamp = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+  const stamp = (iso: string) => formatDateTime(new Date(iso));
   return (
     <li className="group border-l-2 border-line pl-2">
       <div className="flex items-center text-[11px] text-dim tabular-nums">
