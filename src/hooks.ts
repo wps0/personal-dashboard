@@ -1,11 +1,15 @@
 import {create} from '@bufbuild/protobuf';
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
+  type MouseEvent,
+  type PointerEvent,
 } from 'react';
+import {LONG_PRESS_BUZZ_MS, LONG_PRESS_MS, LONG_PRESS_SLOP_PX} from './config';
 import * as pb from './gen/dashboard/data_pb';
 import {capacityFor, plannedOnDay, type CapacityInfo} from './model/capacity';
 import {todayISO, type DayOfWeek} from './model/dates';
@@ -199,4 +203,55 @@ function subscribeToday(onChange: () => void) {
 /** Today's date, changing at midnight so an app left open overnight moves on to the new day. */
 export function useToday(): ISODate {
   return useSyncExternalStore(subscribeToday, todayISO);
+}
+
+/**
+ * Handlers that call `onLongPress` when a finger (or the mouse) rests on the
+ * element for LONG_PRESS_MS without moving. Moving or scrolling first
+ * cancels it; the click that ends a long press is swallowed.
+ */
+export function useLongPress(onLongPress: () => void) {
+  const timer = useRef<number>(undefined);
+  const start = useRef<{x: number; y: number} | null>(null);
+  const fired = useRef(false);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    start.current = null;
+  };
+  return {
+    onPointerDown(e: PointerEvent) {
+      if (e.button !== 0) return;
+      fired.current = false;
+      start.current = {x: e.clientX, y: e.clientY};
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => {
+        fired.current = true;
+        start.current = null;
+        navigator.vibrate?.(LONG_PRESS_BUZZ_MS);
+        onLongPress();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove(e: PointerEvent) {
+      const s = start.current;
+      if (
+        s &&
+        Math.hypot(e.clientX - s.x, e.clientY - s.y) > LONG_PRESS_SLOP_PX
+      )
+        cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    // The browser's own long-press menu.
+    onContextMenu(e: MouseEvent) {
+      e.preventDefault();
+    },
+    onClickCapture(e: MouseEvent) {
+      if (!fired.current) return;
+      fired.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
 }

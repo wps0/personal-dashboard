@@ -8,6 +8,7 @@ import {
   deleteArea,
   advanceStatus,
   deleteGroup,
+  deleteItems,
   eventToSession,
   eventToTask,
   deleteWorkSpan,
@@ -22,11 +23,12 @@ import {
   renameGroup,
   sessionToEvent,
   setEventKind,
+  setStatus,
   setWeekTarget,
   updateWorkSpan,
 } from './actions';
 import * as pb from './gen/dashboard/data_pb';
-import {ItemKind, emptyData} from './model/types';
+import {ItemKind, ItemStatus, emptyData} from './model/types';
 import {occurrenceKey, shownEvent} from './model/recurrence';
 import {useStore} from './store';
 import {clearHistory, undoLast, useToasts} from './toast';
@@ -256,6 +258,53 @@ describe('item groups', () => {
     moveToGroup(data().items, data().projects[0].groups[0]);
     expect(useToasts.getState().toasts).toEqual([]);
     expect(data().items[0].groupId).toBe(data().projects[0].groups[0].id);
+  });
+});
+
+describe('several tasks at once', () => {
+  let projectId: string;
+  beforeEach(() => {
+    vi.stubGlobal('window', {setTimeout: () => 0});
+    useStore.getState().replaceAll(emptyData());
+    useToasts.setState({toasts: []});
+    clearHistory();
+    const area = useStore.getState().addArea('University');
+    projectId = useStore.getState().addProject(area, 'Analiza');
+    useStore
+      .getState()
+      .addItems(projectId, [{title: 'L1'}, {title: 'L2'}, {title: 'L3'}]);
+  });
+  const data = () => useStore.getState().data;
+  const lastToast = () => useToasts.getState().toasts.at(-1)?.message;
+
+  it('deletes them with their planned time, in one undo step', () => {
+    const [a, b] = data().items;
+    useStore.getState().addAllocation(a.id, '2026-12-08', 1);
+    deleteItems([a, b]);
+    expect(lastToast()).toBe('Deleted 2 tasks');
+    expect(data().items.map(i => i.title)).toEqual(['L3']);
+    expect(data().allocations).toEqual([]);
+    undoLast();
+    expect(data().items.map(i => i.title)).toEqual(['L1', 'L2', 'L3']);
+    expect(data().allocations).toHaveLength(1);
+  });
+
+  it('gives them one status, in one undo step', () => {
+    const [a, , c] = data().items;
+    setStatus([a, c], ItemStatus.DONE);
+    expect(lastToast()).toBe('2 tasks: done');
+    expect(data().items.map(i => i.status)).toEqual([
+      ItemStatus.DONE,
+      ItemStatus.TODO,
+      ItemStatus.DONE,
+    ]);
+    undoLast();
+    expect(data().items.every(i => i.status === ItemStatus.TODO)).toBe(true);
+  });
+
+  it('names a single task', () => {
+    setStatus([data().items[1]], ItemStatus.DOING);
+    expect(lastToast()).toBe('“L2”: in progress');
   });
 });
 

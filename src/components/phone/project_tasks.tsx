@@ -9,16 +9,21 @@ import {
   FolderPlus,
   Plus,
   SlidersHorizontal,
+  Square,
+  SquareCheck,
   Trash2,
+  X,
 } from 'lucide-react';
-import {useMemo, useState} from 'react';
+import {createContext, useContext, useMemo, useState} from 'react';
 import {
   addGroup,
   advanceStatus,
   deleteGroup,
+  deleteItems,
   foldGroup,
   moveGroup,
   renameGroup,
+  setStatus,
 } from '../../actions';
 import {
   fmtDuration,
@@ -27,7 +32,7 @@ import {
   kindName,
   URGENCY_CLASS,
 } from '../../format';
-import {useToday} from '../../hooks';
+import {useLongPress, useToday} from '../../hooks';
 import {countdown, shortDate} from '../../model/dates';
 import {
   compareOpenFirst,
@@ -39,6 +44,7 @@ import {
 import {
   ItemKind,
   ItemStatus,
+  STATUSES,
   type ISODate,
   type Item,
   type ItemGroup,
@@ -52,30 +58,50 @@ import {Select} from '../ui/select';
 import {KindIcon} from '../kind_icon';
 import {Sheet} from './parts';
 
+/** Tasks picked with a long press, to change or delete together. */
+interface Selection {
+  /** Some are picked: a tap then picks or unpicks a task instead of opening it. */
+  on: boolean;
+  has(id: string): boolean;
+  toggle(id: string): void;
+}
+
+const SelectionContext = createContext<Selection>({
+  on: false,
+  has: () => false,
+  toggle: () => {},
+});
+
+/** A status as the list draws it: an empty circle, a half-filled one, a tick. */
+function StatusDot({status}: {status: ItemStatus}) {
+  if (status === ItemStatus.DONE)
+    return <CircleCheck size={26} className="text-ok" aria-hidden />;
+  const doing = status === ItemStatus.DOING;
+  return (
+    <span
+      aria-hidden
+      className={`h-6 w-6 rounded-full border-2 ${doing ? 'border-accent' : 'border-dim'}`}
+      style={
+        doing
+          ? {
+              background:
+                'conic-gradient(var(--color-accent) 0 50%, transparent 50%)',
+            }
+          : undefined
+      }
+    />
+  );
+}
+
 /** One tap moves a task on: to do → in progress → done. */
 function StatusButton({item}: {item: Item}) {
-  const doing = item.status === ItemStatus.DOING;
   return (
     <button
       aria-label={`${statusLabel(item.status)}: tap to move “${item.title}” on`}
       className="flex h-14 w-12 shrink-0 items-center justify-center"
       onClick={() => advanceStatus(item)}
     >
-      {isItemDone(item) ? (
-        <CircleCheck size={26} className="text-ok" aria-hidden />
-      ) : (
-        <span
-          className={`h-6 w-6 rounded-full border-2 ${doing ? 'border-accent' : 'border-dim'}`}
-          style={
-            doing
-              ? {
-                  background:
-                    'conic-gradient(var(--color-accent) 0 50%, transparent 50%)',
-                }
-              : undefined
-          }
-        />
-      )}
+      <StatusDot status={item.status} />
     </button>
   );
 }
@@ -91,12 +117,41 @@ function TaskRow({
   today: ISODate;
 }) {
   const done = isItemDone(item);
+  const selection = useContext(SelectionContext);
+  const selected = selection.has(item.id);
+  const longPress = useLongPress(() => selection.toggle(item.id));
   return (
-    <li className="flex min-h-14 items-center pr-3">
-      <StatusButton item={item} />
+    <li
+      {...longPress}
+      // A long press picks the task, so it mustn't select text or open the
+      // browser's menu.
+      className={`flex min-h-14 items-center pr-3 select-none [-webkit-touch-callout:none] ${selected ? 'bg-accent/15' : ''}`}
+    >
+      {selection.on ? (
+        // The title's toggle again, as a box to tap; screen readers get the title's.
+        <button
+          tabIndex={-1}
+          aria-hidden
+          className="flex h-14 w-12 shrink-0 items-center justify-center"
+          onClick={() => selection.toggle(item.id)}
+        >
+          {selected ? (
+            <SquareCheck size={24} className="text-accent" />
+          ) : (
+            <Square size={24} className="text-dim" />
+          )}
+        </button>
+      ) : (
+        <StatusButton item={item} />
+      )}
       <button
         className="flex min-h-14 min-w-0 flex-1 items-center gap-2 py-2 text-left"
-        onClick={() => useUi.getState().openItem(item.id)}
+        aria-pressed={selection.on ? selected : undefined}
+        onClick={() =>
+          selection.on
+            ? selection.toggle(item.id)
+            : useUi.getState().openItem(item.id)
+        }
       >
         <span className="min-w-0 flex-1">
           <span
@@ -123,7 +178,9 @@ function TaskRow({
             )}
           </span>
         </span>
-        <ChevronRight size={18} className="shrink-0 text-dim" aria-hidden />
+        {!selection.on && (
+          <ChevronRight size={18} className="shrink-0 text-dim" aria-hidden />
+        )}
       </button>
     </li>
   );
@@ -260,6 +317,66 @@ function AddTask({project}: {project: Project}) {
   );
 }
 
+/** In place of the add field while tasks are picked: what to do with them. */
+function SelectionBar({items, onClear}: {items: Item[]; onClear(): void}) {
+  const [choosing, setChoosing] = useState(false);
+  const action = 'flex h-12 shrink-0 items-center gap-1.5 rounded-xl px-3';
+  return (
+    <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-line bg-panel px-1 py-2">
+      <button
+        aria-label="Stop selecting"
+        className="flex h-12 w-12 shrink-0 items-center justify-center text-dim"
+        onClick={onClear}
+      >
+        <X size={22} aria-hidden />
+      </button>
+      <span className="min-w-0 flex-1 truncate font-semibold text-strong tabular-nums">
+        {items.length} selected
+      </span>
+      <button
+        className={`${action} text-accent`}
+        onClick={() => setChoosing(true)}
+      >
+        <CircleCheck size={18} aria-hidden /> Status
+      </button>
+      <button
+        className={`${action} text-danger`}
+        onClick={() => {
+          deleteItems(items);
+          onClear();
+        }}
+      >
+        <Trash2 size={18} aria-hidden /> Delete
+      </button>
+      {choosing && (
+        <Sheet
+          title="Status"
+          subtitle={`${items.length} selected`}
+          onClose={() => setChoosing(false)}
+        >
+          <div className="-mx-2">
+            {STATUSES.map(status => (
+              <button
+                key={status}
+                className="flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left active:bg-raised"
+                onClick={() => {
+                  setStatus(items, status);
+                  onClear();
+                }}
+              >
+                <span className="flex w-8 justify-center">
+                  <StatusDot status={status} />
+                </span>
+                {statusLabel(status)}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
 /** A group's choices: its name, its place, deleting it (its tasks stay). */
 function GroupSheet({
   project,
@@ -378,7 +495,8 @@ function GroupSection({
  * A project's tasks on a phone. One tap opens a task; its status is a button
  * that moves it on; its kind is a word, its date says "due" or "held", its
  * hours have units; done tasks fold away; adding one needs only a title.
- * Groups fold as on desktop; a task changes group in its card.
+ * Groups fold as on desktop; a task changes group in its card. A long press
+ * selects tasks, to change their status or delete them together.
  */
 export function ProjectTasks({project}: {project: Project}) {
   const today = useToday();
@@ -412,52 +530,80 @@ export function ProjectTasks({project}: {project: Project}) {
   }, [items, groups]);
   const ungrouped = byGroup.get('') ?? [];
   const done = items.filter(isItemDone).length;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // Deleted elsewhere: no longer selected.
+  const selected = useMemo(
+    () => items.filter(i => selectedIds.includes(i.id)),
+    [items, selectedIds],
+  );
+  const selection = useMemo<Selection>(() => {
+    const ids = new Set(selected.map(i => i.id));
+    return {
+      on: ids.size > 0,
+      has: id => ids.has(id),
+      toggle: id =>
+        setSelectedIds(s =>
+          s.includes(id) ? s.filter(x => x !== id) : [...s, id],
+        ),
+    };
+  }, [selected]);
 
   return (
-    <div className="h-full overflow-y-auto pb-28 text-[15px]">
-      <AddTask project={project} />
-      <div className="flex h-11 items-center px-4 text-[13px] text-dim">
-        <span className="flex-1 tabular-nums">
-          {done} of {items.length} done
-        </span>
-        <button
-          className="flex h-11 items-center gap-1.5 text-accent"
-          onClick={() => setAddingGroup(a => !a)}
-        >
-          <FolderPlus size={15} aria-hidden /> group
-        </button>
+    <SelectionContext.Provider value={selection}>
+      <div className="h-full overflow-y-auto pb-28 text-[15px]">
+        {selected.length > 0 ? (
+          <SelectionBar items={selected} onClear={() => setSelectedIds([])} />
+        ) : (
+          <AddTask project={project} />
+        )}
+        <div className="flex h-11 items-center px-4 text-[13px] text-dim">
+          <span className="flex-1 tabular-nums">
+            {done} of {items.length} done
+          </span>
+          <button
+            className="flex h-11 items-center gap-1.5 text-accent"
+            onClick={() => setAddingGroup(a => !a)}
+          >
+            <FolderPlus size={15} aria-hidden /> group
+          </button>
+        </div>
+        {addingGroup && (
+          <NewGroup
+            projectId={project.id}
+            onDone={() => setAddingGroup(false)}
+          />
+        )}
+        {groups.length === 0 ? (
+          <Tasks items={ungrouped} spent={spent} today={today} />
+        ) : (
+          <>
+            {ungrouped.length > 0 && (
+              <GroupSection
+                project={project}
+                items={ungrouped}
+                spent={spent}
+                today={today}
+              />
+            )}
+            {groups.map(g => (
+              <GroupSection
+                key={g.id}
+                project={project}
+                group={g}
+                items={byGroup.get(g.id) ?? []}
+                spent={spent}
+                today={today}
+              />
+            ))}
+          </>
+        )}
+        {items.length === 0 && (
+          <p className="px-4 py-3 text-dim">
+            No tasks yet. Add the first above.
+          </p>
+        )}
       </div>
-      {addingGroup && (
-        <NewGroup projectId={project.id} onDone={() => setAddingGroup(false)} />
-      )}
-      {groups.length === 0 ? (
-        <Tasks items={ungrouped} spent={spent} today={today} />
-      ) : (
-        <>
-          {ungrouped.length > 0 && (
-            <GroupSection
-              project={project}
-              items={ungrouped}
-              spent={spent}
-              today={today}
-            />
-          )}
-          {groups.map(g => (
-            <GroupSection
-              key={g.id}
-              project={project}
-              group={g}
-              items={byGroup.get(g.id) ?? []}
-              spent={spent}
-              today={today}
-            />
-          ))}
-        </>
-      )}
-      {items.length === 0 && (
-        <p className="px-4 py-3 text-dim">No tasks yet. Add the first above.</p>
-      )}
-    </div>
+    </SelectionContext.Provider>
   );
 }
 

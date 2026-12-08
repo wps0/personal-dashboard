@@ -408,6 +408,26 @@ export function deleteItem(item: Item) {
   withUndo(`Deleted “${item.title}”`, () => s().deleteItem(item.id));
 }
 
+/** "“Title”" for one task, "3 tasks" for more. */
+function tasksName(items: Item[]) {
+  return items.length === 1 ? `“${items[0].title}”` : `${items.length} tasks`;
+}
+
+/** Deletes tasks with their planned time, in one undo step. */
+export function deleteItems(items: Item[]) {
+  withUndo(`Deleted ${tasksName(items)}`, () =>
+    s().deleteItems(items.map(i => i.id)),
+  );
+}
+
+/** Gives tasks one status, in one undo step. */
+export function setStatus(items: Item[], status: ItemStatus) {
+  withUndo(`${tasksName(items)}: ${statusLabel(status).toLowerCase()}`, () => {
+    for (const i of items)
+      if (i.status !== status) s().updateItem(i.id, {status});
+  });
+}
+
 /** Adds a group at the end of the project's groups; returns its id. */
 export function addGroup(projectId: string, name: string): string {
   let id = '';
