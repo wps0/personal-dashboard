@@ -95,6 +95,12 @@ export const VERSION_COMMIT_CHARS = 7;
  * sooner scrolls instead.
  */
 export const TOUCH_DRAG_DELAY_MS = 250;
+/** How long a finger rests on a task, without moving, to start selecting tasks (phones). */
+export const LONG_PRESS_MS = 500;
+/** How far (px) the finger may wander during that press; further, it's a scroll. */
+export const LONG_PRESS_SLOP_PX = 10;
+/** The buzz that confirms a long press, where the phone can (not iPhones). */
+export const LONG_PRESS_BUZZ_MS = 15;
 
 // Toasts and undo (toast.ts)
 

@@ -74,6 +74,7 @@ interface Actions {
   /** Moving an item to another project takes it out of its group. */
   updateItem(id: string, patch: Partial<Omit<Item, 'id'>>): void;
   deleteItem(id: string): void;
+  deleteItems(ids: string[]): void;
 
   addAllocation(
     itemId: string,
@@ -348,6 +349,7 @@ export const useStore = create<State>()((set, get) => {
         ),
       })),
     deleteItem: id => update(d => withoutItems(d, new Set([id]))),
+    deleteItems: ids => update(d => withoutItems(d, new Set(ids))),
 
     addAllocation: (itemId, date, plannedHours, start) => {
       const id = uid();
