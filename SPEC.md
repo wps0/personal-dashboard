@@ -63,7 +63,10 @@ WorkSpan        { date, start, end, note?, hours? }   the work log: time actuall
 ### Progress (per project, chosen by `progressMode`)
 
 - `checklist`: done items / total items (e.g. 7/13 lectures).
-- `hours`: sum of `actualHours` / sum of `estimateHours`.
+- `hours`: hours spent on all items / the sum of their sizes. A done
+  item's size is the hours spent on it; an open one's is its
+  `estimateHours`, or the hours spent if more. So a done item counts in
+  full, and one over its estimate takes no progress from the others.
 - `manual`: slider 0–100%.
 
 A new project counts `hours`. Projects made before that kept `checklist`,

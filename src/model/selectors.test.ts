@@ -95,6 +95,47 @@ describe('projectStats', () => {
     expect(s.percent).toBe(63); // (1.5 + 1) / 4
   });
 
+  describe('hours progress, by status', () => {
+    /** Progress of tasks given as [status, estimate, hours spent]. */
+    function percent(...tasks: [ItemStatus, number | undefined, number][]) {
+      const items = tasks.map(([status, estimateHours], n) =>
+        item(`t${n}`, {status, estimateHours}),
+      );
+      const allocations = tasks.flatMap(([, , spent], n) =>
+        spent
+          ? [alloc(`a${n}`, `t${n}`, '2026-10-08', spent, {done: true})]
+          : [],
+      );
+      return projectStats(
+        project({progressMode: ProgressMode.HOURS}),
+        items,
+        allocationsByItem({allocations}),
+      ).percent;
+    }
+    const {TODO, DOING, DONE} = ItemStatus;
+
+    it('counts a done task in full, at the hours it took', () => {
+      expect(percent([DONE, 4, 2], [DONE, 4, 3])).toBe(100);
+      expect(percent([DONE, 4, 2], [TODO, 4, 0])).toBe(33); // 2 / (2 + 4)
+    });
+
+    it('sizes an open task by its estimate, or the hours spent past it', () => {
+      expect(percent([DOING, 4, 1], [TODO, 4, 0])).toBe(13); // 1 / 8
+      // Over its estimate: it takes no progress from the others.
+      expect(percent([DOING, 2, 6], [TODO, 6, 0])).toBe(50); // 6 / 12
+    });
+
+    it('leaves out done tasks with no hours, and open ones with neither', () => {
+      expect(percent([DONE, 4, 0], [DOING, 4, 1])).toBe(25); // 1 / 4
+      expect(percent([TODO, undefined, 0], [DONE, 2, 2])).toBe(100);
+      expect(percent([DONE, 4, 0])).toBe(0);
+    });
+
+    it('counts an open task without an estimate at the hours spent', () => {
+      expect(percent([DOING, undefined, 2], [TODO, 6, 0])).toBe(25); // 2 / 8
+    });
+  });
+
   it('clamps manual progress and picks the earliest open deadline', () => {
     const items = [
       item('a', {dueDate: '2026-10-20'}),
