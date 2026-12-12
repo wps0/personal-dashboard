@@ -156,9 +156,30 @@ export function defaultRange(system: GradeSystem): [Grade, Grade] {
   return [gradeOf(system, from), gradeOf(system, to)];
 }
 
-/** The grades on the logging buttons, easiest first. */
+/** The grades on the logging buttons, easiest first: those picked, else the range. */
 export function buttons(settings: Settings): string[] {
-  const all = scale(systemOf(settings));
+  const system = systemOf(settings);
+  const all = scale(system);
+  const picked = new Set(
+    settings.buttons.filter(g => systemOfGrade(g) === system).map(labelOf),
+  );
+  if (picked.size) return all.filter(g => picked.has(g));
   const [from, to] = buttonRange(settings);
   return all.slice(all.indexOf(from), all.indexOf(to) + 1);
+}
+
+/**
+ * Settings that put `labels` (grades of `system`) on the logging buttons.
+ * The range spans them, for versions of the app before picked buttons.
+ */
+export function pickedButtons(
+  system: GradeSystem,
+  labels: readonly string[],
+): Pick<Settings, 'buttons' | 'buttonsFrom' | 'buttonsTo'> {
+  const picked = scale(system).filter(g => labels.includes(g));
+  return {
+    buttons: picked.map(g => gradeOf(system, g)),
+    buttonsFrom: gradeOf(system, picked[0]),
+    buttonsTo: gradeOf(system, picked[picked.length - 1]),
+  };
 }

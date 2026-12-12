@@ -6,7 +6,7 @@ import {
   type GradeSystem,
   type Place,
 } from './model/data';
-import {buttons, gradeOf, labelOf, systemOf} from './model/grades';
+import {buttons, gradeOf, labelOf, scale, systemOf} from './model/grades';
 import {placeById} from './model/places';
 import {
   climbsOf,
@@ -48,6 +48,8 @@ export function SessionView() {
   const now = useNow(15_000);
   const [tries, setTries] = useState(1);
   const [editing, setEditing] = useState<string>();
+  // The grades left off the buttons, shown after More.
+  const [more, setMore] = useState(false);
   if (!session)
     return (
       <div className="flex h-full flex-col bg-bg text-[15px]">
@@ -69,6 +71,7 @@ export function SessionView() {
   const settings = settingsOf(data);
   const system = systemOf(settings);
   const grades = buttons(settings);
+  const hidden = scale(system).filter(g => !grades.includes(g));
   const climbs = climbsOf(data, session.id);
   const counts = new Map<string, number>();
   for (const c of climbs) {
@@ -86,6 +89,7 @@ export function SessionView() {
       `${grade} ${tries <= 1 ? 'flash' : `in ${tries} tries`} logged`,
     );
     setTries(1);
+    setMore(false);
   };
   const finish = () => {
     const n = climbs.length;
@@ -191,21 +195,37 @@ export function SessionView() {
         </h2>
         <div className="grid grid-cols-4 gap-2">
           {grades.map(g => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => log(g)}
-              className="relative flex h-14 items-center justify-center rounded-2xl bg-raised text-[18px] font-semibold text-strong active:bg-accent/25"
-            >
-              {g}
-              {(counts.get(g) ?? 0) > 0 && (
-                <span className="absolute top-1 right-1 rounded-full bg-accent px-1.5 text-[12px] font-semibold text-on-accent tabular-nums">
-                  {counts.get(g)}
-                </span>
-              )}
-            </button>
+            <GradeButton key={g} grade={g} count={counts.get(g)} onLog={log} />
           ))}
+          {hidden.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+              className="flex h-14 items-center justify-center rounded-2xl text-[15px] font-medium text-accent"
+            >
+              {more ? 'Less' : 'More'}
+            </button>
+          )}
         </div>
+        {more && (
+          <>
+            <h2 className="mt-3 mb-2 text-[13px] font-medium text-dim">
+              Other grades
+            </h2>
+            <div className="grid max-h-48 grid-cols-6 gap-1.5 overflow-y-auto">
+              {hidden.map(g => (
+                <GradeButton
+                  key={g}
+                  grade={g}
+                  count={counts.get(g)}
+                  onLog={log}
+                  small
+                />
+              ))}
+            </div>
+          </>
+        )}
       </section>
       <UndoBar />
       {editingClimb && (
@@ -218,6 +238,35 @@ export function SessionView() {
         />
       )}
     </div>
+  );
+}
+
+/** A grade to tap when a climb is topped, with how many so far. */
+function GradeButton({
+  grade,
+  count = 0,
+  onLog,
+  small = false,
+}: {
+  grade: string;
+  count?: number;
+  onLog(grade: string): void;
+  /** Among More's other grades. */
+  small?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onLog(grade)}
+      className={`relative flex items-center justify-center bg-raised font-semibold text-strong active:bg-accent/25 ${small ? 'h-11 rounded-xl text-[15px]' : 'h-14 rounded-2xl text-[18px]'}`}
+    >
+      {grade}
+      {count > 0 && (
+        <span className="absolute top-1 right-1 rounded-full bg-accent px-1.5 text-[12px] font-semibold text-on-accent tabular-nums">
+          {count}
+        </span>
+      )}
+    </button>
   );
 }
 
