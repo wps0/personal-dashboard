@@ -4,6 +4,7 @@
  * and tries by grade, climbs per week by grade, and the grade trend.
  */
 
+import {timestampMs} from '@bufbuild/protobuf/wkt';
 import {CLIMB_COLUMN_GROUPS, CLIMB_MAX_WEEKS, CLIMB_TOP_N} from '../../config';
 import type {Climb, ClimbData, GradeSystem, Session} from './data';
 import {addDays, isoDate, monthName, shortDate} from './dates';
@@ -86,6 +87,27 @@ export function periodText(p: Period): string {
   return a === b
     ? `${day(p.from)} – ${day(p.to)} ${b}`
     : `${day(p.from)} ${a} – ${day(p.to)} ${b}`;
+}
+
+/**
+ * The latest finished session, at the filter's gym if it has one, and how
+ * many days before `day` it was; undefined with none.
+ */
+export function lastSessionOf(
+  data: ClimbData,
+  filter: Filter,
+  day: string,
+): {session: Session; daysAgo: number} | undefined {
+  let last: Session | undefined;
+  const ms = (s: Session) => (s.start ? timestampMs(s.start) : 0);
+  for (const s of data.sessions)
+    if (
+      s.end !== undefined &&
+      (!filter.placeId || s.placeId === filter.placeId) &&
+      (!last || ms(s) > ms(last))
+    )
+      last = s;
+  return last && {session: last, daysAgo: daysBetween(dayOf(last), day)};
 }
 
 /** The finished sessions in a period that match the filter. */
@@ -267,9 +289,9 @@ export interface Columns {
 }
 
 /**
- * Climbs per bucket, stacked by grade group: the CLIMB_COLUMN_GROUPS grades
- * up to the one 95% of climbs are at or below, the easiest group taking
- * everything below and the hardest everything above.
+ * Climbs per bucket, stacked by grade, up to the hardest climbed: the
+ * CLIMB_COLUMN_GROUPS grades below it at most, the easiest group also
+ * taking everything easier ("≤"); with fewer, from the easiest climbed.
  */
 export function columnsOf(
   data: ClimbData,
@@ -279,25 +301,20 @@ export function columnsOf(
 ): Columns {
   const grades = scale(system);
   const sessions = sessionsIn(data, period, filter);
-  const all = ranks(climbsOfSessions(sessions), system).sort((a, b) => a - b);
-  const hi = all.length
-    ? Math.max(
-        CLIMB_COLUMN_GROUPS - 1,
-        all[Math.floor((all.length - 1) * 0.95)],
-      )
-    : CLIMB_COLUMN_GROUPS - 1;
-  const lo = hi - (CLIMB_COLUMN_GROUPS - 1);
-  const groups = Array.from({length: CLIMB_COLUMN_GROUPS}, (_, i) => {
-    const g = grades[lo + i];
-    if (i === 0) return `≤${g}`;
-    if (i === CLIMB_COLUMN_GROUPS - 1) return `${g} ↑`;
-    return g;
-  });
+  const all = ranks(climbsOfSessions(sessions), system);
+  // No climbs: the easiest grades, empty.
+  const first = all.length ? Math.min(...all) : 0;
+  const hi = all.length ? Math.max(...all) : CLIMB_COLUMN_GROUPS - 1;
+  const lo = Math.max(first, hi - (CLIMB_COLUMN_GROUPS - 1));
+  const n = hi - lo + 1;
+  const groups = Array.from({length: n}, (_, i) =>
+    i === 0 && first < lo ? `≤${grades[lo]}` : grades[lo + i],
+  );
   const columns = bucketsOf(period).map(b => {
-    const counts = new Array<number>(CLIMB_COLUMN_GROUPS).fill(0);
+    const counts = new Array<number>(n).fill(0);
     const inside = sessions.filter(s => dayOf(s) >= b.from && dayOf(s) <= b.to);
     for (const r of ranks(climbsOfSessions(inside), system))
-      counts[Math.max(0, Math.min(CLIMB_COLUMN_GROUPS - 1, r - lo))]++;
+      counts[Math.max(0, Math.min(n - 1, r - lo))]++;
     return {label: b.label, counts};
   });
   return {groups, columns};

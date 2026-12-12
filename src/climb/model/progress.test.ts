@@ -10,6 +10,7 @@ import {
   byGrade,
   columnsOf,
   comparisonOf,
+  lastSessionOf,
   numbersOf,
   periodText,
   presetPeriod,
@@ -163,14 +164,39 @@ describe('numbers over a period', () => {
     });
   });
 
+  it('find the last session, at the chosen gym, in days before today', () => {
+    const all = lastSessionOf(data, ALL, '2026-11-20');
+    expect(all && [all.session.id, all.daysAgo]).toEqual(['s3', 3]);
+    const atA = lastSessionOf(data, GYM_A, '2026-11-20');
+    expect(atA && [atA.session.id, atA.daysAgo]).toEqual(['s2', 4]);
+    expect(lastSessionOf(emptyData(), ALL, '2026-11-20')).toBeUndefined();
+  });
+
+  it('stack the grades up to the hardest climbed, from the easiest if they fit', () => {
+    expect(columnsOf(data, oct, GYM_A, FONT).groups).toEqual(['5+', '6A']);
+    expect(
+      columnsOf(data, nov, {placeId: data.places[1].id}, FONT).groups,
+    ).toEqual(['7A']);
+    // More grades than columns: "≤" takes the easiest; the hardest show.
+    expect(columnsOf(data, nov, ALL, FONT).groups).toEqual([
+      '≤6A+',
+      '6B',
+      '6B+',
+      '6C',
+      '6C+',
+      '7A',
+    ]);
+  });
+
   it('stack climbs per week by grade group, and follow the grades week by week', () => {
     const cols = columnsOf(data, nov, GYM_A, FONT);
     expect(cols.groups).toHaveLength(6);
-    expect(cols.groups.at(-1)).toMatch(/↑$/);
     // The first week starts on Monday 26 Oct.
     expect(cols.columns.map(c => c.counts.reduce((a, n) => a + n, 0))).toEqual([
       0, 4, 0, 6, 0, 0,
     ]);
+    // Up to the hardest climbed; easier than its six grades, folded in.
+    expect(cols.groups).toEqual(['≤5+', '6A', '6A+', '6B', '6B+', '6C']);
     const trend = trendOf(data, nov, GYM_A, FONT);
     expect(trend[0]).toMatchObject({typical: null, top: null});
     expect(trend[1].typical).toBe(5);
