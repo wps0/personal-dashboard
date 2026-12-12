@@ -1,11 +1,14 @@
 import {describe, expect, it} from 'vitest';
+import {timestampFromDate} from '@bufbuild/protobuf/wkt';
 import {emptyData, GradeSystem, type ClimbData} from './data';
+import {atTime} from './dates';
 import {gradeOf, labelOf} from './grades';
 import {addPlace, updatePlace} from './places';
 import {
   climbsOf,
   dayOf,
   deleteClimb,
+  editSession,
   finishSession,
   formatLength,
   hardest,
@@ -94,5 +97,41 @@ describe('lengths', () => {
   it('read as hours and minutes', () => {
     expect(formatLength(93)).toBe('1h 33m');
     expect(formatLength(45)).toBe('45m');
+  });
+});
+
+describe('after a session', () => {
+  it('reads typed times of day, and nothing else', () => {
+    expect(atTime('2026-11-21', '18:30')).toEqual(at('18:30'));
+    expect(atTime('2026-11-21', ' 905 ')).toEqual(at('09:05'));
+    expect(atTime('2026-11-21', '24:00')).toBeNull();
+    expect(atTime('2026-11-21', '18.30')).toBeNull();
+  });
+
+  it('can move a session to another gym and time, its climbs kept', () => {
+    const [d0, one, two] = twoGyms();
+    const [d1, id] = startSession(d0, one, at('18:00'));
+    const [d2] = logClimb(d1, id, font('6A'), 2, at('18:10'));
+    const d3 = finishSession(d2, id, at('19:00'));
+    const d4 = editSession(d3, id, {
+      placeId: two,
+      start: timestampFromDate(at('17:30')),
+      end: timestampFromDate(at('19:45')),
+    });
+    const s = d4.sessions[0];
+    expect([s.placeId, timeOf(s.start), timeOf(s.end)]).toEqual([
+      two,
+      '17:30',
+      '19:45',
+    ]);
+    expect(climbsOf(d4, id)).toHaveLength(1);
+  });
+
+  it('keeps a comment on a climb', () => {
+    const [d0, one] = twoGyms();
+    const [d1, id] = startSession(d0, one, at('18:00'));
+    const [d2, climb] = logClimb(d1, id, font('6A'), 2, at('18:10'));
+    const d3 = updateClimb(d2, climb, {comment: 'left heel hook'});
+    expect(climbsOf(d3, id)[0].comment).toBe('left heel hook');
   });
 });

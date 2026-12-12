@@ -17,6 +17,14 @@ export function hhmm(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** A typed time of day, "18:30" or "1830", as a local Date on `date`; null if it isn't one. */
+export function atTime(date: string, text: string): Date | null {
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(text.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  const [y, mo, d] = date.split('-').map(Number);
+  return new Date(y, mo - 1, d, Number(m[1]), Number(m[2]));
+}
+
 /** Today as YYYY-MM-DD, in local time. */
 export function today(): string {
   return isoDate(new Date());
