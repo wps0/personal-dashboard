@@ -106,12 +106,17 @@ export function projectStats(
       percent = project.manualProgress;
       break;
     case ProgressMode.HOURS: {
-      const estimate = own.reduce((s, i) => s + (i.estimateHours ?? 0), 0);
-      const spent = own.reduce(
-        (s, i) => s + actualHours(allocs.get(i.id) ?? []),
-        0,
-      );
-      percent = estimate > 0 ? (spent / estimate) * 100 : 0;
+      // Hours spent over the project's size: a done task's size is the
+      // hours it took; an open one's, its estimate, or the hours spent once
+      // past it.
+      let spent = 0;
+      let size = 0;
+      for (const i of own) {
+        const hours = actualHours(allocs.get(i.id) ?? []);
+        spent += hours;
+        size += isItemDone(i) ? hours : Math.max(hours, i.estimateHours ?? 0);
+      }
+      percent = size > 0 ? (spent / size) * 100 : 0;
       break;
     }
     default:
