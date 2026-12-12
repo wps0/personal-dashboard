@@ -9,7 +9,7 @@ import {
   comparedWith,
   firsts,
   gradeRows,
-  lastSession,
+  lastSessions,
   monthStats,
   sessionsByMonth,
   sessionsPerWeek,
@@ -142,7 +142,7 @@ describe('charts by grade', () => {
 });
 
 describe('Today', () => {
-  it('has the last session, and the month’s numbers', () => {
+  it('has the last sessions, the latest first, and the month’s numbers', () => {
     const data = fixture([
       [
         'A',
@@ -154,7 +154,8 @@ describe('Today', () => {
       ],
       ['B', '2026-11-16T11:00', [['7A', 2]]],
     ]);
-    expect(lastSession(data)?.id).toBe('s1');
+    expect(lastSessions(data, 2).map(s => s.id)).toEqual(['s1', 's0']);
+    expect(lastSessions(data, 1).map(s => s.id)).toEqual(['s1']);
     expect(monthStats(data, '2026-11', FONT)).toEqual({
       sessions: 2,
       climbs: 3,

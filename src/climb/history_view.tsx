@@ -71,7 +71,8 @@ export function HistoryView() {
   );
 }
 
-function SessionRow({session}: {session: Session}) {
+/** A session in a list: its day, gym, length, climbs and hardest grade. */
+export function SessionRow({session}: {session: Session}) {
   const data = useClimb(s => s.data);
   const place = placeById(data, session.placeId);
   const climbs = climbsOf(data, session.id);

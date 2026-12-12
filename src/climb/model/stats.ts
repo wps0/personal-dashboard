@@ -211,12 +211,12 @@ export function firsts(
   return out;
 }
 
-/** The latest finished session, if any. */
-export function lastSession(data: ClimbData): Session | undefined {
-  let last: Session | undefined;
-  for (const s of data.sessions)
-    if (s.end !== undefined && (!last || before(last, s))) last = s;
-  return last;
+/** The `n` latest finished sessions, the latest first. */
+export function lastSessions(data: ClimbData, n: number): Session[] {
+  return data.sessions
+    .filter(s => s.end !== undefined)
+    .sort((a, b) => startMs(b) - startMs(a))
+    .slice(0, n);
 }
 
 /** Climbs, flashes and the hardest grade of the sessions in a month ("2026-11"), up to a day of it if given. */
