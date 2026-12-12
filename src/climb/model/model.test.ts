@@ -12,6 +12,7 @@ import {
   gradeOf,
   labelOf,
   rankOf,
+  scale,
   systemOf,
   V,
 } from './grades';
@@ -82,6 +83,37 @@ describe('grades', () => {
       buttonsTo: gradeOf(GradeSystem.FONT, '6A'),
     });
     expect(buttonRange(backwards)).toEqual(['4', '7A+']);
+  });
+});
+
+describe('V+ grades', () => {
+  it('sit between their grade and the next, stored under new numbers', () => {
+    const v = scale(GradeSystem.V);
+    expect(v.slice(v.indexOf('V3'), v.indexOf('V5') + 1)).toEqual([
+      'V3',
+      'V3+',
+      'V4',
+      'V4+',
+      'V5',
+    ]);
+    expect(gradeOf(GradeSystem.V, 'V4+').scale.value).toBe(
+      pb.VGrade.V_GRADE_4_PLUS,
+    );
+    expect(labelOf(gradeOf(GradeSystem.V, 'V4+'))).toBe('V4+');
+  });
+
+  it('keep the grades stored before them as they were', () => {
+    const v4 = create(pb.GradeSchema, {scale: {case: 'v', value: 6}});
+    expect(labelOf(v4)).toBe('V4');
+    expect(gradeOf(GradeSystem.V, 'V4').scale.value).toBe(6);
+  });
+
+  it('count as the hardest Font grade of theirs', () => {
+    expect(convert('V4+', GradeSystem.V, GradeSystem.FONT)).toBe('6B+');
+    expect(convert('V4', GradeSystem.V, GradeSystem.FONT)).toBe('6B');
+    expect(rankOf(gradeOf(GradeSystem.V, 'V4+'), GradeSystem.FONT)).toBe(
+      scale(GradeSystem.FONT).indexOf('6B+'),
+    );
   });
 });
 
