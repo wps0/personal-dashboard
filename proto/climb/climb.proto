@@ -65,27 +65,45 @@ enum FontGrade {
   FONT_GRADE_9A = 24;
 }
 
-// Hueco (V) grades, easiest first; V_GRADE_B is VB.
+// Hueco (V) grades, easiest first as listed; V_GRADE_B is VB. The "+"
+// grades came later, so their numbers follow V17's.
 enum VGrade {
   V_GRADE_UNSPECIFIED = 0;
   V_GRADE_B = 1;
   V_GRADE_0 = 2;
+  V_GRADE_0_PLUS = 20;
   V_GRADE_1 = 3;
+  V_GRADE_1_PLUS = 21;
   V_GRADE_2 = 4;
+  V_GRADE_2_PLUS = 22;
   V_GRADE_3 = 5;
+  V_GRADE_3_PLUS = 23;
   V_GRADE_4 = 6;
+  V_GRADE_4_PLUS = 24;
   V_GRADE_5 = 7;
+  V_GRADE_5_PLUS = 25;
   V_GRADE_6 = 8;
+  V_GRADE_6_PLUS = 26;
   V_GRADE_7 = 9;
+  V_GRADE_7_PLUS = 27;
   V_GRADE_8 = 10;
+  V_GRADE_8_PLUS = 28;
   V_GRADE_9 = 11;
+  V_GRADE_9_PLUS = 29;
   V_GRADE_10 = 12;
+  V_GRADE_10_PLUS = 30;
   V_GRADE_11 = 13;
+  V_GRADE_11_PLUS = 31;
   V_GRADE_12 = 14;
+  V_GRADE_12_PLUS = 32;
   V_GRADE_13 = 15;
+  V_GRADE_13_PLUS = 33;
   V_GRADE_14 = 16;
+  V_GRADE_14_PLUS = 34;
   V_GRADE_15 = 17;
+  V_GRADE_15_PLUS = 35;
   V_GRADE_16 = 18;
+  V_GRADE_16_PLUS = 36;
   V_GRADE_17 = 19;
 }
 

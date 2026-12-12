@@ -3,7 +3,7 @@ import {timestampFromDate} from '@bufbuild/protobuf/wkt';
 import {describe, expect, it} from 'vitest';
 import * as pb from '../../gen/climb/climb_pb';
 import {emptyData, GradeSystem, type ClimbData} from './data';
-import {gradeOf} from './grades';
+import {gradeOf, scale} from './grades';
 import {addPlace} from './places';
 import {
   comparedWith,
@@ -138,6 +138,25 @@ describe('charts by grade', () => {
     const rows = gradeRows(now, null, FONT);
     expect(rows).toHaveLength(7);
     expect(rows.at(-1)).toEqual({label: '6A and below', now: 5, past: null});
+  });
+
+  it('put a V grade’s "+" in its row, counted apart', () => {
+    const v = scale(GradeSystem.V);
+    const r = (g: string) => v.indexOf(g);
+    const now = new Map([
+      [r('V5'), 1],
+      [r('V4+'), 2],
+      [r('V4'), 3],
+    ]);
+    const past = new Map([
+      [r('V4+'), 1],
+      [r('V3'), 2],
+    ]);
+    expect(gradeRows(now, past, GradeSystem.V)).toEqual([
+      {label: 'V5', now: 1, past: 0},
+      {label: 'V4', now: 5, past: 1, plus: 2},
+      {label: 'V3', now: 0, past: 2},
+    ]);
   });
 });
 

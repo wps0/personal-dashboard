@@ -25,6 +25,8 @@ export interface GradeRow {
   now: number;
   /** null: nothing to compare with. */
   past: number | null;
+  /** Of `now`, the climbs at its "+" grade (V4+ in V4's row). */
+  plus?: number;
 }
 
 export function climbsIn(data: ClimbData, sessionId: string): Climb[] {
@@ -72,7 +74,8 @@ function byRank(climbs: readonly Climb[], system: GradeSystem) {
 
 /**
  * Rows by grade, hardest first, for the grades either side has: at most
- * CLIMB_CHART_ROWS, the easiest summed into "5 and below".
+ * CLIMB_CHART_ROWS, the easiest summed into "5 and below". A V grade's "+"
+ * shares its row (V4+ in V4's), counted apart in `plus`.
  */
 export function gradeRows(
   now: ReadonlyMap<number, number>,
@@ -83,11 +86,20 @@ export function gradeRows(
   const ranks = [...new Set([...now.keys(), ...(past?.keys() ?? [])])].sort(
     (a, b) => b - a,
   );
-  const rows = ranks.map(r => ({
-    label: grades[r],
-    now: now.get(r) ?? 0,
-    past: past ? (past.get(r) ?? 0) : null,
-  }));
+  const rows: GradeRow[] = [];
+  for (const r of ranks) {
+    const plus = system === 'v' && grades[r].endsWith('+');
+    const label = plus ? grades[r].slice(0, -1) : grades[r];
+    let row = rows.find(x => x.label === label);
+    if (!row) {
+      row = {label, now: 0, past: past ? 0 : null};
+      rows.push(row);
+    }
+    const n = now.get(r) ?? 0;
+    row.now += n;
+    if (plus && n) row.plus = (row.plus ?? 0) + n;
+    if (past && row.past !== null) row.past += past.get(r) ?? 0;
+  }
   if (rows.length <= CLIMB_CHART_ROWS) return rows;
   const kept = rows.slice(0, CLIMB_CHART_ROWS - 1);
   const rest = rows.slice(CLIMB_CHART_ROWS - 1);

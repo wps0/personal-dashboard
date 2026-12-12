@@ -12,23 +12,40 @@ import type {Grade, Settings} from './data';
 export type GradeSystem = 'font' | 'v';
 export const GradeSystem = {FONT: 'font', V: 'v'} as const;
 
-/** An enum's grades, by number, as labels: "FONT_GRADE_6A_PLUS" is "6A+". */
-function labels(
+/** A scale's grades as labels, and the enum numbers they're stored as. */
+interface Scale {
+  /** Easiest first: the order climb.proto lists them in. */
+  labels: readonly string[];
+  numbers: ReadonlyMap<string, number>;
+  byNumber: ReadonlyMap<number, string>;
+}
+
+/** An enum's grades: "FONT_GRADE_6A_PLUS" is "6A+". */
+function scaleOf(
   values: readonly {name: string; number: number}[],
   prefix: string,
   shown: string,
-): readonly string[] {
-  return values
-    .filter(v => v.number > 0)
-    .sort((a, b) => a.number - b.number)
-    .map(v => shown + v.name.slice(prefix.length).replace('_PLUS', '+'));
+): Scale {
+  const graded = values.filter(v => v.number > 0);
+  const label = (name: string) =>
+    shown + name.slice(prefix.length).replace('_PLUS', '+');
+  return {
+    labels: graded.map(v => label(v.name)),
+    numbers: new Map(graded.map(v => [label(v.name), v.number])),
+    byNumber: new Map(graded.map(v => [v.number, label(v.name)])),
+  };
 }
 
-/** Font grades, easiest first (FontGrade from 1, in climb.proto). */
-export const FONT = labels(pb.FontGradeSchema.values, 'FONT_GRADE_', '');
+const SCALES: Record<GradeSystem, Scale> = {
+  font: scaleOf(pb.FontGradeSchema.values, 'FONT_GRADE_', ''),
+  v: scaleOf(pb.VGradeSchema.values, 'V_GRADE_', 'V'),
+};
 
-/** V grades, easiest first (VGrade from 1): VB, V0… */
-export const V = labels(pb.VGradeSchema.values, 'V_GRADE_', 'V');
+/** Font grades, easiest first. */
+export const FONT = SCALES.font.labels;
+
+/** V grades, easiest first: VB, V0, V0+, V1… */
+export const V = SCALES.v.labels;
 
 /**
  * The V grade of each Font grade (the table in docs/climbing.md). The
@@ -64,12 +81,12 @@ const FONT_TO_V: Readonly<Record<string, string>> = {
 
 /** The grades of `system`, easiest first. */
 export function scale(system: GradeSystem): readonly string[] {
-  return system === 'v' ? V : FONT;
+  return SCALES[system].labels;
 }
 
 /** A grade as stored, from its scale and label ("6B+"). */
 export function gradeOf(system: GradeSystem, label: string): Grade {
-  const value = scale(system).indexOf(label) + 1;
+  const value = SCALES[system].numbers.get(label) ?? 0;
   return create(pb.GradeSchema, {
     scale:
       system === 'v'
@@ -86,7 +103,7 @@ export function systemOfGrade(grade: Grade | undefined): GradeSystem {
 /** A grade's label ("6B+"); '' if unset or unknown. */
 export function labelOf(grade: Grade | undefined): string {
   if (!grade?.scale.case) return '';
-  return scale(grade.scale.case)[grade.scale.value - 1] ?? '';
+  return SCALES[grade.scale.case].byNumber.get(grade.scale.value) ?? '';
 }
 
 /** `label` (of `from`) in `to`: itself, or the nearest by the table. */
@@ -97,8 +114,12 @@ export function convert(
 ): string {
   if (from === to) return label;
   if (to === 'v') return FONT_TO_V[label] ?? label;
-  // V to Font: the easiest Font grade with that V grade.
-  return FONT.find(f => FONT_TO_V[f] === label) ?? label;
+  // V to Font: the easiest Font grade with that V grade; for V4+, the
+  // hardest with V4.
+  const plus = label.endsWith('+');
+  const v = plus ? label.slice(0, -1) : label;
+  const fonts = FONT.filter(f => FONT_TO_V[f] === v);
+  return (plus ? fonts.at(-1) : fonts[0]) ?? label;
 }
 
 /** Where `grade` sits on `system`'s scale (converted if it's in the other); -1 if unknown. */

@@ -13,7 +13,15 @@ export function num(n: number): string {
 }
 
 /** A legend key: a filled swatch, or the long-dashed outline of the past. */
-function Key({dashed, children}: {dashed?: boolean; children: ReactNode}) {
+function Key({
+  dashed,
+  light,
+  children,
+}: {
+  dashed?: boolean;
+  light?: boolean;
+  children: ReactNode;
+}) {
   return (
     <span className="flex items-center gap-1.5">
       <svg width="16" height="10" aria-hidden>
@@ -30,7 +38,13 @@ function Key({dashed, children}: {dashed?: boolean; children: ReactNode}) {
             strokeDasharray="5 3"
           />
         ) : (
-          <rect width="16" height="10" rx="2" fill="var(--series-1)" />
+          <rect
+            width="16"
+            height="10"
+            rx="2"
+            fill="var(--series-1)"
+            fillOpacity={light ? PLUS_OPACITY : 1}
+          />
         )}
       </svg>
       {children}
@@ -38,9 +52,13 @@ function Key({dashed, children}: {dashed?: boolean; children: ReactNode}) {
   );
 }
 
+/** How strong a bar's "+" part is: the same colour, lighter. */
+const PLUS_OPACITY = 0.45;
+
 /**
- * Horizontal bars, one row per grade: now filled, the past as a long-dashed
- * outline (not filled) on the same scale, and both numbers beside them.
+ * Horizontal bars, one row per grade: now filled (its "+" part after it,
+ * lighter), the past as a long-dashed outline (not filled) on the same
+ * scale, and both numbers beside them.
  */
 export function NowVsPast({
   rows,
@@ -54,10 +72,12 @@ export function NowVsPast({
   const max = Math.max(...rows.flatMap(r => [r.now, r.past ?? 0]), 1);
   const pct = (n: number) => `${(n / max) * 100}%`;
   const past = rows.some(r => r.past !== null);
+  const plus = rows.some(r => r.plus);
   return (
     <div>
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg">
         <Key>{nowLabel}</Key>
+        {plus && <Key light>“+” grades</Key>}
         {past && <Key dashed>{pastLabel}</Key>}
       </div>
       <div className="space-y-1.5">
@@ -67,13 +87,27 @@ export function NowVsPast({
             <svg
               className="h-6 min-w-0 flex-1 overflow-visible"
               role="img"
-              aria-label={`${r.label}: ${num(r.now)}${r.past === null ? '' : `, ${pastLabel.toLowerCase()} ${num(r.past)}`}`}
+              aria-label={`${r.label}: ${num(r.now)}${r.plus ? `, ${num(r.plus)} of them ${r.label}+` : ''}${r.past === null ? '' : `, ${pastLabel.toLowerCase()} ${num(r.past)}`}`}
             >
-              {r.now > 0 && (
+              {!!r.plus && (
+                // Under the grade's own part, so they meet without a gap.
+                <rect
+                  x={r.now > r.plus ? `calc(${pct(r.now - r.plus)} - 8px)` : 0}
+                  y="3"
+                  width={
+                    r.now > r.plus ? `calc(${pct(r.plus)} + 8px)` : pct(r.plus)
+                  }
+                  height="18"
+                  rx="4"
+                  fill="var(--series-1)"
+                  fillOpacity={PLUS_OPACITY}
+                />
+              )}
+              {r.now - (r.plus ?? 0) > 0 && (
                 <rect
                   x="0"
                   y="3"
-                  width={pct(r.now)}
+                  width={pct(r.now - (r.plus ?? 0))}
                   height="18"
                   rx="4"
                   fill="var(--series-1)"
