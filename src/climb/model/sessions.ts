@@ -8,8 +8,10 @@ import {create} from '@bufbuild/protobuf';
 import {
   timestampDate,
   timestampFromDate,
+  timestampMs,
   type Timestamp,
 } from '@bufbuild/protobuf/wkt';
+import {CLIMB_FORGOTTEN_HOURS} from '../../config';
 import * as pb from '../../gen/climb/climb_pb';
 import {
   newId,
@@ -92,6 +94,22 @@ export function editSession(
   patch: Partial<Pick<Session, 'placeId' | 'start' | 'end'>>,
 ): ClimbData {
   return updateSession(data, id, s => ({...s, ...patch}));
+}
+
+/**
+ * When a running session was last used, if that's over CLIMB_FORGOTTEN_HOURS
+ * before `now`: its last climb, or its start with none. Null while it looks
+ * under way.
+ */
+export function forgottenSince(session: Session, now: Date): Date | null {
+  const times = [session.start, ...session.climbs.map(c => c.at)].flatMap(t =>
+    t ? [timestampMs(t)] : [],
+  );
+  if (!times.length) return null;
+  const last = Math.max(...times);
+  return now.getTime() - last > CLIMB_FORGOTTEN_HOURS * 3_600_000
+    ? new Date(last)
+    : null;
 }
 
 export function setNotes(data: ClimbData, id: string, notes: string) {

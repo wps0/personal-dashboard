@@ -1,12 +1,14 @@
 import {Minus, Plus, Zap} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {ClimbSheet} from './climb_sheet';
-import {settingsOf, type Climb, type Place} from './model/data';
+import {settingsOf, type Climb, type Place, type Session} from './model/data';
+import {hhmm, isoDate, shortDate} from './model/dates';
 import {buttons, gradeOf, labelOf, systemOf} from './model/grades';
 import {placeById} from './model/places';
 import {
   climbsOf,
   finishSession,
+  forgottenSince,
   formatLength,
   hardest,
   lengthOf,
@@ -114,6 +116,9 @@ export function SessionView() {
           </button>
         }
       />
+      <div className="shrink-0 px-4 pb-2 empty:hidden">
+        <ForgottenSession session={session} now={now} />
+      </div>
       <div className="flex shrink-0 items-center gap-3 px-4 pb-2 text-[13px] text-dim">
         <span>
           <b className="text-[17px] font-semibold text-strong">
@@ -211,6 +216,52 @@ export function SessionView() {
           onClose={() => setEditing(undefined)}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * A running session nothing was logged in for hours: Finish ends it when
+ * its last climb was, rather than now; with no climbs, it's dropped.
+ */
+export function ForgottenSession({
+  session,
+  now,
+}: {
+  session: Session;
+  now: Date;
+}) {
+  const since = forgottenSince(session, now);
+  if (!since) return null;
+  const n = session.climbs.length;
+  const when =
+    isoDate(since) === isoDate(now)
+      ? `at ${hhmm(since)}`
+      : `on ${shortDate(isoDate(since))} at ${hhmm(since)}`;
+  const finish = () => {
+    change(
+      d => finishSession(d, session.id, since),
+      n
+        ? `Session finished at ${hhmm(since)}`
+        : 'Nothing logged, so the session isn’t kept',
+    );
+    navigate(n ? {name: 'summary', id: session.id} : {name: 'today'});
+  };
+  return (
+    <div className="rounded-2xl bg-accent/15 p-3 text-[14px] text-fg">
+      <p>
+        Still climbing?{' '}
+        {n
+          ? `The last climb was logged ${when}.`
+          : `Nothing logged since it started ${when}.`}
+      </p>
+      <button
+        type="button"
+        onClick={finish}
+        className="mt-2 flex h-11 w-full items-center justify-center rounded-xl bg-raised font-semibold text-strong"
+      >
+        {n ? `Finish at ${hhmm(since)}` : 'Drop this session'}
+      </button>
     </div>
   );
 }

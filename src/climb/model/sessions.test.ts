@@ -10,6 +10,7 @@ import {
   deleteClimb,
   editSession,
   finishSession,
+  forgottenSince,
   formatLength,
   hardest,
   lengthOf,
@@ -133,5 +134,18 @@ describe('after a session', () => {
     const [d2, climb] = logClimb(d1, id, font('6A'), 2, at('18:10'));
     const d3 = updateClimb(d2, climb, {comment: 'left heel hook'});
     expect(climbsOf(d3, id)[0].comment).toBe('left heel hook');
+  });
+});
+
+describe('a forgotten session', () => {
+  it('is one with nothing logged for a few hours, since its last climb', () => {
+    const [d0, one] = twoGyms();
+    const [d1, id] = startSession(d0, one, at('18:00'));
+    const [d2] = logClimb(d1, id, font('6A'), 1, at('19:30'));
+    const s = d2.sessions[0];
+    expect(forgottenSince(s, at('22:00'))).toBeNull();
+    expect(forgottenSince(s, at('22:31'))).toEqual(at('19:30'));
+    // With no climbs, from the start.
+    expect(forgottenSince(d1.sessions[0], at('21:01'))).toEqual(at('18:00'));
   });
 });

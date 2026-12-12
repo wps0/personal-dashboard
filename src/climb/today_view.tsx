@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {CLIMB_TODAY_SESSIONS} from '../config';
 import {Tile, trendOf} from './charts';
 import {SessionRow} from './history_view';
+import {ForgottenSession} from './session_view';
 import {settingsOf, type ClimbData} from './model/data';
 import {monthName, today} from './model/dates';
 import {scale, systemOf} from './model/grades';
@@ -39,6 +40,9 @@ export function TodayView() {
         </div>
         <div className="text-[14px] text-dim">
           since {timeOf(running.start)} · {n} climb{n === 1 ? '' : 's'}
+        </div>
+        <div className="mt-3 empty:hidden">
+          <ForgottenSession session={running} now={new Date()} />
         </div>
         <a
           href={href({name: 'session'})}
