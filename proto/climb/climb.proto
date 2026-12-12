@@ -129,6 +129,8 @@ message Climb {
   optional string colour_id = 5;
   // The user's own name for the problem, e.g. "the overhang".
   optional string name = 6;
+  // What to remember about it: the beta, how it felt.
+  optional string comment = 7;
 }
 
 // The user's preferences, synced with the data.

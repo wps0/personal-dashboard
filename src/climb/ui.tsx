@@ -225,7 +225,7 @@ export function SubScreen({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col bg-bg text-[15px]">
+    <div className="relative flex h-full flex-col bg-bg text-[15px]">
       <Header title={title} back={back} right={<span />} tab={null} />
       <main className="min-h-0 flex-1 overflow-y-auto pb-6">
         <div className="mx-auto w-full max-w-3xl">{children}</div>

@@ -85,6 +85,15 @@ export function finishSession(
   return updateSession(data, id, s => ({...s, end: timestampFromDate(now)}));
 }
 
+/** Changes where and when a session was; its climbs stay as they are. */
+export function editSession(
+  data: ClimbData,
+  id: string,
+  patch: Partial<Pick<Session, 'placeId' | 'start' | 'end'>>,
+): ClimbData {
+  return updateSession(data, id, s => ({...s, ...patch}));
+}
+
 export function setNotes(data: ClimbData, id: string, notes: string) {
   return updateSession(data, id, s => ({...s, notes}));
 }
@@ -140,7 +149,9 @@ function withClimb(
 export function updateClimb(
   data: ClimbData,
   id: string,
-  patch: Partial<Pick<Climb, 'grade' | 'tries' | 'colourId' | 'name'>>,
+  patch: Partial<
+    Pick<Climb, 'grade' | 'tries' | 'colourId' | 'name' | 'comment'>
+  >,
 ): ClimbData {
   return withClimb(data, id, c => ({...c, ...patch}));
 }
