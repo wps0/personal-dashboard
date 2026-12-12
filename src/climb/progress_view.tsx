@@ -19,10 +19,12 @@ import {
 import {settingsOf, type ClimbData} from './model/data';
 import {shortDate, today} from './model/dates';
 import {scale, systemOf} from './model/grades';
+import {dayOf} from './model/sessions';
 import {
   byGrade,
   columnsOf,
   comparisonOf,
+  lastSessionOf,
   numbersOf,
   periodText,
   presetPeriod,
@@ -162,9 +164,7 @@ export function ProgressView() {
   return (
     <TabScreen tab="progress" title="Progress">
       {bar}
-      <Section
-        title={compared ? 'Numbers, against the period before' : 'Numbers'}
-      >
+      <div className="px-4 pt-4">
         <div className="grid grid-cols-3 gap-2">
           <Tile
             label="Climbs"
@@ -210,16 +210,6 @@ export function ProgressView() {
             }
           />
           <Tile
-            label={`Top ${CLIMB_TOP_N} avg`}
-            value={grade(now.top)}
-            was={wasText(grade(was?.top ?? null))}
-            trend={
-              was?.top != null
-                ? trendOf(rank(now.top), rank(was.top))
-                : undefined
-            }
-          />
-          <Tile
             label="Hardest"
             value={grade(now.hardest)}
             was={wasText(grade(was?.hardest ?? null))}
@@ -229,25 +219,6 @@ export function ProgressView() {
                 : undefined
             }
           />
-        </div>
-      </Section>
-      <ChartSection
-        title="Climbs by grade"
-        table={
-          <Table
-            head={
-              compared ? ['Grade', nowLabel, pastLabel] : ['Grade', nowLabel]
-            }
-            rows={pyramid.map(r =>
-              compared ? [r.label, r.now, r.past ?? 0] : [r.label, r.now],
-            )}
-          />
-        }
-      >
-        <NowVsPast rows={pyramid} nowLabel={nowLabel} pastLabel={pastLabel} />
-      </ChartSection>
-      <Section title="Tries">
-        <div className="grid grid-cols-2 gap-2">
           <Tile
             label="Flashed"
             value={
@@ -291,8 +262,24 @@ export function ProgressView() {
             }
             better="down"
           />
+          <LastSessionTile data={data} filter={filter} />
         </div>
-      </Section>
+      </div>
+      <ChartSection
+        title="Climbs by grade"
+        table={
+          <Table
+            head={
+              compared ? ['Grade', nowLabel, pastLabel] : ['Grade', nowLabel]
+            }
+            rows={pyramid.map(r =>
+              compared ? [r.label, r.now, r.past ?? 0] : [r.label, r.now],
+            )}
+          />
+        }
+      >
+        <NowVsPast rows={pyramid} nowLabel={nowLabel} pastLabel={pastLabel} />
+      </ChartSection>
       <ChartSection
         title="Tries to top, by grade (fewer is better)"
         table={
@@ -352,6 +339,28 @@ export function ProgressView() {
         <PeriodSheet data={data} onClose={() => setChoosing(false)} />
       )}
     </TabScreen>
+  );
+}
+
+/** How long ago the latest session was (at the chosen gym), whatever the period. */
+function LastSessionTile({data, filter}: {data: ClimbData; filter: Filter}) {
+  const last = lastSessionOf(data, filter, today());
+  const ago = (n: number) =>
+    n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`;
+  const place = filter.placeId
+    ? undefined
+    : data.places.find(p => p.id === last?.session.placeId)?.name;
+  return (
+    <div className="col-span-2">
+      <Tile
+        label="Last session"
+        value={last ? ago(last.daysAgo) : '–'}
+        was={
+          last &&
+          [shortDate(dayOf(last.session)), place].filter(Boolean).join(' · ')
+        }
+      />
+    </div>
   );
 }
 
