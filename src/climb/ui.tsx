@@ -108,14 +108,29 @@ function TopTabs({active}: {active: Tab | null}) {
             key={tab}
             href={href({name: tab})}
             aria-current={on ? 'page' : undefined}
-            className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] ${on ? 'bg-accent/15 font-medium text-accent' : 'text-dim hover:text-fg'}`}
+            className={`relative flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] ${on ? 'font-medium text-accent' : 'text-dim hover:text-fg'}`}
           >
-            <Icon size={16} aria-hidden />
-            {label}
+            {on && <TabPill name="climb-top-tab" tint="bg-accent/15" />}
+            <Icon size={16} className="relative" aria-hidden />
+            <span className="relative">{label}</span>
           </a>
         );
       })}
     </nav>
+  );
+}
+
+/**
+ * The current tab's background, on its own so that a screen change slides
+ * it over to the new tab (climb.css) while the icons stay put.
+ */
+function TabPill({name, tint}: {name: string; tint: string}) {
+  return (
+    <span
+      aria-hidden
+      className={`absolute inset-0 rounded-full ${tint}`}
+      style={{viewTransitionName: name}}
+    />
   );
 }
 
@@ -133,9 +148,10 @@ function Tabs({active}: {active: Tab}) {
             className={`flex h-16 flex-col items-center justify-center gap-1 text-[12px] ${on ? 'font-medium text-strong' : 'text-dim'}`}
           >
             <span
-              className={`flex h-8 w-16 items-center justify-center rounded-full ${on ? 'bg-accent/20 text-accent' : ''}`}
+              className={`relative flex h-8 w-16 items-center justify-center ${on ? 'text-accent' : ''}`}
             >
-              <Icon size={22} aria-hidden />
+              {on && <TabPill name="climb-tab" tint="bg-accent/20" />}
+              <Icon size={22} className="relative" aria-hidden />
             </span>
             {label}
           </a>
