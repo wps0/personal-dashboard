@@ -1,6 +1,7 @@
 import {ChevronRight, History, Timer} from 'lucide-react';
 import {CLIMB_HISTORY_WEEKS} from '../config';
-import {settingsOf, type Session} from './model/data';
+import {num} from './charts';
+import {settingsOf, type GradeSystem, type Session} from './model/data';
 import {monthName, shortDate, today} from './model/dates';
 import {systemOf} from './model/grades';
 import {placeById} from './model/places';
@@ -30,24 +31,38 @@ export function HistoryView() {
     );
   const weeks = sessionsPerWeek(data, today(), CLIMB_HISTORY_WEEKS);
   const most = Math.max(1, ...weeks.map(w => w.count));
+  const average = weeks.reduce((n, w) => n + w.count, 0) / weeks.length;
   const year = today().slice(0, 4);
+  const system = systemOf(settingsOf(data));
   return (
     <TabScreen tab="history" title="History">
       <div className="px-4 pt-3">
-        <div className="mb-1 text-[13px] text-dim">
-          Sessions a week, the last {CLIMB_HISTORY_WEEKS} weeks
+        <div className="flex items-baseline">
+          <span className="text-[22px] font-semibold text-strong tabular-nums">
+            {num(Math.round(average * 10) / 10)}
+          </span>
+          <span className="ml-1.5 text-[13px] text-dim">
+            sessions a week, the last {CLIMB_HISTORY_WEEKS} weeks
+          </span>
         </div>
         <div
-          className="flex h-12 items-end gap-1.5"
+          className="mt-1 flex h-16 items-end gap-1.5"
           role="img"
           aria-label={`Sessions a week: ${weeks.map(w => w.count).join(', ')}`}
         >
           {weeks.map((w, i) => (
             <span
               key={w.from}
-              className={`flex-1 rounded-t-[4px] ${i === weeks.length - 1 ? 'bg-accent' : 'bg-dim/50'}`}
-              style={{height: `${w.count ? (w.count / most) * 100 : 4}%`}}
-            />
+              className="flex h-full flex-1 flex-col items-center justify-end"
+            >
+              <span className="text-[11px] text-dim tabular-nums">
+                {w.count || ''}
+              </span>
+              <span
+                className={`w-full rounded-t-[4px] ${i === weeks.length - 1 ? 'bg-accent' : 'bg-dim/50'}`}
+                style={{height: `${w.count ? (w.count / most) * 75 : 3}%`}}
+              />
+            </span>
           ))}
         </div>
         <div className="mt-1 flex justify-between text-[11px] text-dim">
@@ -59,6 +74,7 @@ export function HistoryView() {
         <Section
           key={month}
           title={`${monthName(Number(month.slice(5)) - 1)}${month.startsWith(year) ? '' : ` ${month.slice(0, 4)}`}`}
+          more={<MonthTotals sessions={sessions} system={system} />}
         >
           <ul className={LIST}>
             {sessions.map(s => (
@@ -110,9 +126,33 @@ export function SessionRow({session}: {session: Session}) {
             )}
           </div>
         </div>
-        <span className="font-semibold text-strong">{top}</span>
+        {top && (
+          <span className="text-right leading-tight">
+            <span className="block text-[11px] text-dim">hardest</span>
+            <span className="font-semibold text-strong">{top}</span>
+          </span>
+        )}
         <ChevronRight size={18} className="text-dim" aria-hidden />
       </a>
     </li>
+  );
+}
+
+/** A month's sessions, climbs and hardest grade, beside its name. */
+function MonthTotals({
+  sessions,
+  system,
+}: {
+  sessions: Session[];
+  system: GradeSystem;
+}) {
+  const climbs = sessions.flatMap(s => s.climbs);
+  const top = hardest(climbs, system);
+  return (
+    <span className="text-[13px] text-dim tabular-nums">
+      {sessions.length} session{sessions.length === 1 ? '' : 's'} ·{' '}
+      {climbs.length} climb{climbs.length === 1 ? '' : 's'}
+      {top && ` · ${top}`}
+    </span>
   );
 }
