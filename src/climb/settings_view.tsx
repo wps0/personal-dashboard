@@ -4,9 +4,9 @@ import type {SyncState} from '../saving/sync_runner';
 import {useTheme, type ThemeChoice} from '../theme';
 import {GradeSystem, settingsOf, type Place} from './model/data';
 import {
-  buttonRange,
+  buttons,
   defaultRange,
-  gradeOf,
+  pickedButtons,
   scale,
   systemOf,
 } from './model/grades';
@@ -17,6 +17,7 @@ import {downloadBinary, downloadJson, readExport} from './storage';
 import {syncNow, useClimbSync} from './sync';
 import {change, useClimb} from './store';
 import {
+  BLOCK,
   IN_BLOCK,
   LIST,
   Section,
@@ -72,90 +73,66 @@ function GradesSettings() {
   const settings = useClimb(s => settingsOf(s.data));
   const system = systemOf(settings);
   const grades = scale(system);
-  const [from, to] = buttonRange(settings);
-  const set = (which: 'from' | 'to', grade: string) => {
-    const [f, t] = which === 'from' ? [grade, to] : [from, grade];
-    // Kept in order: the other end follows.
-    const i = grades.indexOf(f);
-    const j = grades.indexOf(t);
-    const [a, b] = i <= j ? [f, t] : which === 'from' ? [f, f] : [t, t];
+  const shown = buttons(settings);
+  const toggle = (grade: string) => {
+    const next = shown.includes(grade)
+      ? shown.filter(g => g !== grade)
+      : [...shown, grade];
+    // At least one button stays.
+    if (next.length)
+      change(d => updateSettings(d, pickedButtons(system, next)));
+  };
+  const reset = (to: GradeSystem) =>
+    // Back to the scale's default range, nothing picked.
     change(d =>
       updateSettings(d, {
-        buttonsFrom: gradeOf(system, a),
-        buttonsTo: gradeOf(system, b),
+        buttons: [],
+        buttonsFrom: defaultRange(to)[0],
+        buttonsTo: defaultRange(to)[1],
       }),
     );
-  };
   return (
-    <Section title="Grades">
+    <Section
+      title="Grades"
+      more={
+        settings.buttons.length > 0 && (
+          <button
+            type="button"
+            onClick={() => reset(system)}
+            className="text-[14px] text-accent"
+          >
+            reset
+          </button>
+        )
+      }
+    >
       <Segmented
         label="Grade scale"
         options={SYSTEMS}
         value={system === GradeSystem.V ? 'v' : 'font'}
-        onChange={v =>
-          // The ranges are grades of the old scale: back to the defaults.
-          change(d =>
-            updateSettings(d, {
-              // The scale is the button range's: its default in the other.
-              buttonsFrom: defaultRange(
-                v === 'v' ? GradeSystem.V : GradeSystem.FONT,
-              )[0],
-              buttonsTo: defaultRange(
-                v === 'v' ? GradeSystem.V : GradeSystem.FONT,
-              )[1],
-            }),
-          )
-        }
+        onChange={v => reset(v === 'v' ? GradeSystem.V : GradeSystem.FONT)}
       />
-      <div className={`mt-2 ${LIST}`}>
-        <Row>
-          <span className="flex-1">Buttons</span>
-          <GradeSelect
-            label="Buttons from"
-            grades={grades}
-            value={from}
-            onChange={g => set('from', g)}
-          />
-          <span className="text-dim">to</span>
-          <GradeSelect
-            label="Buttons to"
-            grades={grades}
-            value={to}
-            onChange={g => set('to', g)}
-          />
-        </Row>
+      <div className={`mt-2 grid grid-cols-6 gap-1.5 p-3 ${BLOCK}`}>
+        {grades.map(g => {
+          const on = shown.includes(g);
+          return (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(g)}
+              className={`h-10 rounded-xl text-[14px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-bg text-dim'}`}
+            >
+              {g}
+            </button>
+          );
+        })}
       </div>
       <p className="mt-2 text-[13px] text-dim">
-        The grades you tap to log a climb.
+        The grades you tap to log a climb: tap one here to show or hide it. The
+        hidden ones are under More.
       </p>
     </Section>
-  );
-}
-
-function GradeSelect({
-  label,
-  grades,
-  value,
-  onChange,
-}: {
-  label: string;
-  grades: readonly string[];
-  value: string;
-  onChange(grade: string): void;
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      className={`h-9 px-2 text-[15px] text-strong ${IN_BLOCK}`}
-    >
-      {grades.map(g => (
-        <option key={g} value={g}>
-          {g}
-        </option>
-      ))}
-    </select>
   );
 }
 

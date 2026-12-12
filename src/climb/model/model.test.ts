@@ -11,6 +11,7 @@ import {
   FONT,
   gradeOf,
   labelOf,
+  pickedButtons,
   rankOf,
   scale,
   systemOf,
@@ -113,6 +114,25 @@ describe('V+ grades', () => {
     expect(convert('V4', GradeSystem.V, GradeSystem.FONT)).toBe('6B');
     expect(rankOf(gradeOf(GradeSystem.V, 'V4+'), GradeSystem.FONT)).toBe(
       scale(GradeSystem.FONT).indexOf('6B+'),
+    );
+  });
+});
+
+describe('picked logging buttons', () => {
+  it('are shown in scale order, with the range spanning them', () => {
+    const settings = create(
+      pb.SettingsSchema,
+      pickedButtons(GradeSystem.V, ['V5', 'V3', 'V4+']),
+    );
+    expect(buttons(settings)).toEqual(['V3', 'V4+', 'V5']);
+    expect(buttonRange(settings)).toEqual(['V3', 'V5']);
+  });
+
+  it('fall back to the whole range when none are picked', () => {
+    const [buttonsFrom, buttonsTo] = defaultRange(GradeSystem.V);
+    const settings = create(pb.SettingsSchema, {buttonsFrom, buttonsTo});
+    expect(buttons(settings)).toEqual(
+      V.slice(V.indexOf('V0'), V.indexOf('V8') + 1),
     );
   });
 });
