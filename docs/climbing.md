@@ -228,10 +228,10 @@ The prototype keeps the other two for comparison (`?look=panes`,
 - **On a board:** the same, with the board's grade buttons, and the angle
   next to the counts (changeable).
 - **After the session** (also opened from Today and History): firsts; the
-  climbs as a timeline, from Start to Finish, each with its time, grade,
-  tries, colour, name and comment, tapped to change or delete; notes; the
-  comparison chart with its switch; the numbers; **Edit** (the gym, start
-  and finish); **Done**.
+  comparison chart with its switch; the numbers; the climbs as a timeline,
+  from Start to Finish, each with its time, grade, tries, colour, name and
+  comment, tapped to change or delete; notes; **Edit** (the gym, start and
+  finish); **Done**.
 - **Progress:** see Charts and numbers.
 - **History:** sessions a week, and every session.
 - **Settings:**

@@ -112,12 +112,6 @@ export function SummaryView({id}: {id: string}) {
           </div>
         )}
       </div>
-      <Section title="Climbs">
-        <Timeline session={session} place={place} onOpen={setEditing} />
-      </Section>
-      <Section title="Notes">
-        <Notes key={session.notes} id={session.id} notes={session.notes} />
-      </Section>
       <Section title="By grade, against an average session">
         <div className="mb-3 flex">
           <Segmented<Scope>
@@ -184,6 +178,12 @@ export function SummaryView({id}: {id: string}) {
             better="down"
           />
         </div>
+      </Section>
+      <Section title="Climbs">
+        <Timeline session={session} place={place} onOpen={setEditing} />
+      </Section>
+      <Section title="Notes">
+        <Notes key={session.notes} id={session.id} notes={session.notes} />
       </Section>
       <div className="px-4 pt-6">
         <button
