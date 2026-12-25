@@ -1,5 +1,6 @@
 /** @fileoverview What the long-term plan's desktop chart and phone list share. */
 
+import {fmtDuration} from '../format';
 import {addDays, shortDate} from '../model/dates';
 import type {PlanRow, PlanWeek} from '../model/horizon';
 import type {ISODate} from '../model/types';
@@ -8,6 +9,9 @@ import {useUi} from '../ui';
 
 /** Whole hours: "24h". */
 export const wholeHours = (x: number) => `${Math.round(x)}h`;
+
+/** To a quarter of an hour: "1h 45m". */
+export const quarterHours = (x: number) => fmtDuration(Math.round(x * 4) / 4);
 
 /** A week's days: "11 to 17 Jan", "28 Dec to 3 Jan". */
 export function weekRange(monday: ISODate): string {
@@ -33,6 +37,21 @@ export function busiest(rows: readonly PlanRow[], i: number): PlanRow[] {
   return rows
     .filter(r => r.weeks[i] >= 0.25)
     .sort((a, b) => b.weeks[i] - a.weeks[i]);
+}
+
+/** The tasks of `rows` with hours in week `i`, the most first. */
+export function tasksIn(rows: readonly PlanRow[], i: number) {
+  return rows
+    .flatMap(({project, tasks}) =>
+      tasks.map(({item, weeks, planned}) => ({
+        project,
+        item,
+        hours: weeks[i],
+        planned: planned[i],
+      })),
+    )
+    .filter(t => quarterHours(t.hours) !== '0h')
+    .sort((a, b) => b.hours - a.hours);
 }
 
 /** The tasks of `rows` due in the week, soonest first. */

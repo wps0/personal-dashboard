@@ -739,10 +739,11 @@ each project is due.
   with no estimate.
 - **Weeks.** The top names each week's Monday, with this one marked; every
   other month is shaded. A key says what the marks mean.
-- **Hover.** The week is marked all the way down, and a card says what its
-  number is: for a project, its share of the hours left, how much of it is in
-  sessions already and what's due; on the strip, the week's hours by project
-  and what's due. Nothing is only in the card.
+- **Hover.** The week is marked all the way down, and a card lists the tasks
+  its hours are for, of the project or, on the strip, of all of them: the
+  hours each needs in that week, the most first, how much of them is in
+  sessions, and the due date if it's in that week. Up to 12 tasks; the rest
+  are summed up.
 - **Dates.** Drag either end of a row's line to move the project's start (from Monday
   to Monday) or its due date (by days); the weeks and the headline follow as
   you drag, and Undo puts it back. The arrow keys do the same (Shift: the due

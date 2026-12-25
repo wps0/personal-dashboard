@@ -105,6 +105,26 @@ describe('the long-term plan', () => {
     });
   });
 
+  it('says which tasks each week’s hours are for', () => {
+    const d = withItems(
+      [
+        item('lab', {estimateHours: 9, dueDate: '2026-10-22'}),
+        item('quiz', {estimateHours: 2, dueDate: '2026-10-09'}),
+        item('read', {dueDate: '2026-10-09'}),
+      ],
+      [alloc('lab', '2026-10-14', 3)],
+    );
+    const row = rowOf(d);
+    expect(row.weeks).toEqual([5, 3, 3, 0]);
+    // Not the one with no estimate: it has no hours.
+    expect(
+      row.tasks.map(t => [t.item.id, t.weeks.join(), t.planned.join()]),
+    ).toEqual([
+      ['lab', '3,3,3,0', '0,3,0,0'],
+      ['quiz', '2,0,0,0', '0,0,0,0'],
+    ]);
+  });
+
   it("counts this week's hours already spent, and leaves out missed sessions", () => {
     const d = withItems(
       [item('lab', {estimateHours: 9, dueDate: '2026-10-22'})],

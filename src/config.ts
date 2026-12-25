@@ -32,6 +32,8 @@ export const PLAN_LENGTHS_WEEKS = [
 export const PLAN_WEEKS = 22;
 /** The weeks a phone lists. */
 export const PLAN_PHONE_WEEKS = 22;
+/** Tasks a hovered week lists; the rest are summed up in a line. */
+export const PLAN_CARD_TASKS = 12;
 /** Weeks the page moves by at a time. */
 export const PLAN_STEP_WEEKS = 4;
 /** An hour a week in a project's row, in pixels. */
