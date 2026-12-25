@@ -36,6 +36,8 @@ export function useBeside(open: boolean, cardWidth = CARD_WIDTH) {
     side: 'right',
     align: 'start',
     sideOffset,
+    // In the window even when its block is scrolled or moved out of it.
+    sticky: 'always',
     sheet: true,
   } as const;
   return [anchor, placement] as const;
