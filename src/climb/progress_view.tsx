@@ -165,7 +165,7 @@ export function ProgressView() {
     <TabScreen tab="progress" title="Progress">
       {bar}
       <div className="px-4 pt-4">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-9 lg:gap-0 lg:divide-x lg:divide-line lg:rounded-3xl lg:bg-raised lg:py-2 lg:*:rounded-none">
           <Tile
             label="Climbs"
             value={now.climbs}
@@ -265,76 +265,78 @@ export function ProgressView() {
           <LastSessionTile data={data} filter={filter} />
         </div>
       </div>
-      <ChartSection
-        title="Climbs by grade"
-        table={
-          <Table
-            head={
-              compared ? ['Grade', nowLabel, pastLabel] : ['Grade', nowLabel]
-            }
-            rows={pyramid.map(r =>
-              compared ? [r.label, r.now, r.past ?? 0] : [r.label, r.now],
-            )}
+      <div className="lg:grid lg:grid-cols-2">
+        <ChartSection
+          title="Climbs by grade"
+          table={
+            <Table
+              head={
+                compared ? ['Grade', nowLabel, pastLabel] : ['Grade', nowLabel]
+              }
+              rows={pyramid.map(r =>
+                compared ? [r.label, r.now, r.past ?? 0] : [r.label, r.now],
+              )}
+            />
+          }
+        >
+          <NowVsPast rows={pyramid} nowLabel={nowLabel} pastLabel={pastLabel} />
+        </ChartSection>
+        <ChartSection
+          title="Tries to top, by grade (fewer is better)"
+          table={
+            <Table
+              head={
+                compared ? ['Grade', nowLabel, pastLabel] : ['Grade', nowLabel]
+              }
+              rows={tries.map(r =>
+                compared
+                  ? [r.label, num(r.now), r.past === null ? '–' : num(r.past)]
+                  : [r.label, num(r.now)],
+              )}
+            />
+          }
+        >
+          <NowVsPast rows={tries} nowLabel={nowLabel} pastLabel={pastLabel} />
+        </ChartSection>
+        <ChartSection
+          title={`Climbs per ${per}, by grade`}
+          table={
+            <Table
+              head={[byMonth ? 'Month' : 'Week of', ...cols.groups]}
+              rows={cols.columns.map(c => [c.label, ...c.counts])}
+            />
+          }
+        >
+          <Columns
+            label={`Climbs per ${per}, by grade`}
+            groups={cols.groups}
+            columns={cols.columns}
           />
-        }
-      >
-        <NowVsPast rows={pyramid} nowLabel={nowLabel} pastLabel={pastLabel} />
-      </ChartSection>
-      <ChartSection
-        title="Tries to top, by grade (fewer is better)"
-        table={
-          <Table
-            head={
-              compared ? ['Grade', nowLabel, pastLabel] : ['Grade', nowLabel]
-            }
-            rows={tries.map(r =>
-              compared
-                ? [r.label, num(r.now), r.past === null ? '–' : num(r.past)]
-                : [r.label, num(r.now)],
-            )}
+        </ChartSection>
+        <ChartSection
+          title={`Grades, ${per} by ${per}`}
+          table={
+            <Table
+              head={[
+                byMonth ? 'Month' : 'Week of',
+                `Top ${CLIMB_TOP_N}`,
+                'Typical',
+              ]}
+              rows={trend.map(t => [
+                t.label,
+                t.top === null ? '–' : grades[Math.round(t.top)],
+                grade(t.typical),
+              ])}
+            />
+          }
+        >
+          <GradeLines
+            points={trend}
+            grades={grades}
+            topLabel={`Average of your ${CLIMB_TOP_N} hardest`}
           />
-        }
-      >
-        <NowVsPast rows={tries} nowLabel={nowLabel} pastLabel={pastLabel} />
-      </ChartSection>
-      <ChartSection
-        title={`Climbs per ${per}, by grade`}
-        table={
-          <Table
-            head={[byMonth ? 'Month' : 'Week of', ...cols.groups]}
-            rows={cols.columns.map(c => [c.label, ...c.counts])}
-          />
-        }
-      >
-        <Columns
-          label={`Climbs per ${per}, by grade`}
-          groups={cols.groups}
-          columns={cols.columns}
-        />
-      </ChartSection>
-      <ChartSection
-        title={`Grades, ${per} by ${per}`}
-        table={
-          <Table
-            head={[
-              byMonth ? 'Month' : 'Week of',
-              `Top ${CLIMB_TOP_N}`,
-              'Typical',
-            ]}
-            rows={trend.map(t => [
-              t.label,
-              t.top === null ? '–' : grades[Math.round(t.top)],
-              grade(t.typical),
-            ])}
-          />
-        }
-      >
-        <GradeLines
-          points={trend}
-          grades={grades}
-          topLabel={`Average of your ${CLIMB_TOP_N} hardest`}
-        />
-      </ChartSection>
+        </ChartSection>
+      </div>
       {choosing && (
         <PeriodSheet data={data} onClose={() => setChoosing(false)} />
       )}

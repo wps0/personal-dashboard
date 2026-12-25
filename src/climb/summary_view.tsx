@@ -34,17 +34,9 @@ import {
   Swatch,
 } from './ui';
 
-/**
- * A finished session: its climbs as they went, which can be changed, its
- * notes, and how it compares with your usual session.
- */
+/** A finished session on a screen of its own. */
 export function SummaryView({id}: {id: string}) {
-  const data = useClimb(s => s.data);
-  const [scope, setScope] = useState<Scope>('all');
-  const [editing, setEditing] = useState<string>();
-  const [editingSession, setEditingSession] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const session = sessionById(data, id);
+  const session = useClimb(s => sessionById(s.data, id));
   if (!session)
     return (
       <SubScreen title="Session" back={{name: 'history'}}>
@@ -65,6 +57,32 @@ export function SummaryView({id}: {id: string}) {
         </p>
       </SubScreen>
     );
+  return (
+    <SubScreen title="Session" back={{name: 'history'}}>
+      <SessionDetails session={session} />
+      <div className="px-4 pt-6">
+        <button
+          type="button"
+          onClick={() => navigate({name: 'today'})}
+          className="flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
+        >
+          Done
+        </button>
+      </div>
+    </SubScreen>
+  );
+}
+
+/**
+ * How a finished session went against your usual one, its climbs, which can
+ * be changed, and its notes.
+ */
+export function SessionDetails({session}: {session: Session}) {
+  const data = useClimb(s => s.data);
+  const [scope, setScope] = useState<Scope>('all');
+  const [editing, setEditing] = useState<string>();
+  const [editingSession, setEditingSession] = useState(false);
+  const [adding, setAdding] = useState(false);
   const place = placeById(data, session.placeId);
   const system = systemOf(settingsOf(data));
   const stats = sessionStats(data, session, scope, system);
@@ -81,7 +99,7 @@ export function SummaryView({id}: {id: string}) {
   const climb = session.climbs.find(c => c.id === editing);
 
   return (
-    <SubScreen title="Session" back={{name: 'history'}}>
+    <>
       <div className="px-4 pt-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -224,19 +242,10 @@ export function SummaryView({id}: {id: string}) {
               d => deleteSession(d, session.id),
               `Deleted the session of ${shortDate(dayOf(session))}`,
             );
-            navigate({name: 'today'});
+            navigate({name: 'history'});
           }}
         >
           <Trash2 size={16} aria-hidden /> Delete this session
-        </button>
-      </div>
-      <div className="px-4 pt-6">
-        <button
-          type="button"
-          onClick={() => navigate({name: 'today'})}
-          className="flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
-        >
-          Done
         </button>
       </div>
       {climb && (
@@ -257,7 +266,7 @@ export function SummaryView({id}: {id: string}) {
           onClose={() => setEditingSession(false)}
         />
       )}
-    </SubScreen>
+    </>
   );
 }
 

@@ -176,5 +176,7 @@ export const CLIMB_TOP_N = 5;
 export const CLIMB_FORGOTTEN_HOURS = 3;
 /** Finished sessions listed on Today. */
 export const CLIMB_TODAY_SESSIONS = 3;
+/** The same with room for a second column. */
+export const CLIMB_TODAY_SESSIONS_WIDE = 6;
 /** Weeks in History's "sessions a week". */
 export const CLIMB_HISTORY_WEEKS = 12;
