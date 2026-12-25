@@ -441,7 +441,7 @@ export function Segmented<T extends string>({
   onChange,
 }: {
   label: string;
-  options: readonly {value: T; label: string}[];
+  options: readonly {value: T; label: ReactNode}[];
   value: T;
   onChange(value: T): void;
 }) {
@@ -460,7 +460,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`h-10 flex-1 rounded-full text-[14px] ${on ? 'bg-accent font-semibold text-on-accent' : 'text-fg'}`}
+            className={`h-10 min-w-0 flex-1 rounded-full text-[14px] ${on ? 'bg-accent font-semibold text-on-accent' : 'text-fg'}`}
           >
             {o.label}
           </button>

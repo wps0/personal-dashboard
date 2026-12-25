@@ -365,7 +365,7 @@ function DriveSync() {
               <button
                 type="button"
                 onClick={() => void syncNow()}
-                className={`${SMALL_BUTTON} bg-bg`}
+                className="flex h-10 items-center rounded-full bg-bg px-4 text-[14px] text-fg"
               >
                 Sync now
               </button>

@@ -168,7 +168,7 @@ export function ProgressView() {
     <TabScreen tab="progress" title="Progress">
       {bar}
       <div className="px-4 pt-4">
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-9 lg:gap-0 lg:divide-x lg:divide-line lg:rounded-3xl lg:bg-raised lg:py-2 lg:*:rounded-none">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-9 lg:gap-0 lg:divide-x lg:divide-line lg:overflow-hidden lg:rounded-3xl lg:bg-raised lg:py-2 lg:*:rounded-none">
           <Tile
             label="Climbs"
             value={now.climbs}
