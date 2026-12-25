@@ -3,6 +3,7 @@ import {calendarConnected, useGoogle} from '../google/auth';
 import {useGoogleCalendars} from '../google/calendars';
 import type {UsosSource} from '../model/types';
 import {useStore} from '../store';
+import {withUndo} from '../toast';
 import {coursesIn, fetchMeetings, isValidICalUrl} from '../usos/fetch';
 import {BufferedInput} from './buffered';
 import {Select} from './ui/select';
@@ -34,7 +35,12 @@ export function UsosSettings() {
   useGoogleCalendars();
   const source = useStore(s => s.data.settings.usos.source);
   const skipped = useStore(s => s.data.settings.usos.handled.length);
-  const setSource = useStore.getState().setUsosSource;
+  const setSource = (next: UsosSource) =>
+    withUndo(
+      'Timetable source changed',
+      () => useStore.getState().setUsosSource(next),
+      {quiet: true},
+    );
   const calendars = useGoogle(s => s.calendars);
   const signedIn = useGoogle(calendarConnected);
   const [check, setCheck] = useState<Check | null>(null);
@@ -157,7 +163,13 @@ export function UsosSettings() {
               {plural(skipped, 'class', 'classes')} skipped in reviews.{' '}
               <button
                 className="text-accent hover:underline"
-                onClick={() => useStore.getState().clearUsosHandled()}
+                onClick={() =>
+                  withUndo(
+                    'Skipped classes offered again',
+                    () => useStore.getState().clearUsosHandled(),
+                    {quiet: true},
+                  )
+                }
               >
                 Show skipped classes again
               </button>

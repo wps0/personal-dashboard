@@ -6,7 +6,12 @@ import {
   Plus,
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
-import {backToWeek, updateSession} from '../actions';
+import {
+  backToWeek,
+  typeDayNote,
+  typeMonthNote,
+  updateSession,
+} from '../actions';
 import {BufferedTextarea} from '../components/buffered';
 import {MiniMonth} from '../components/mini_month';
 import {CapacityLine, LIST, SectionTitle} from '../components/phone/parts';
@@ -287,7 +292,7 @@ function DayNote({date, empty}: {date: ISODate; empty: boolean}) {
         placeholder="Notes for the day…"
         value={note}
         onCommit={text => {
-          useStore.getState().setDayNote(date, text);
+          typeDayNote(date, text);
           setEditing(false);
         }}
       />
@@ -515,7 +520,7 @@ function MonthNote({month}: {month: string}) {
         className="w-full resize-none rounded-xl border border-line bg-panel px-4 py-3 text-[15px] placeholder:text-dim"
         placeholder={`Notes and goals for ${monthName(month)}…`}
         value={note}
-        onCommit={text => useStore.getState().setMonthNote(month, text)}
+        onCommit={text => typeMonthNote(month, text)}
       />
     </div>
   );

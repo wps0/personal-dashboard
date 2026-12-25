@@ -10,6 +10,7 @@ import {
   type ItemGroup,
   type Project,
 } from '../model/types';
+import {addTasks, changeProject} from '../actions';
 import {navigate} from '../router';
 import {useStore} from '../store';
 import {withUndo} from '../toast';
@@ -35,8 +36,15 @@ export function ProjectDetails({
   showItems(): void;
 }) {
   const areas = useStore(s => s.data.areas);
-  const {updateProject, deleteProject} = useStore.getState();
-  const set = (patch: Partial<Project>) => updateProject(project.id, patch);
+  const {deleteProject} = useStore.getState();
+  const set = (patch: Partial<Project>) => changeProject(project, patch);
+  // Every value it passes is saved; one slide is one undo step.
+  const slide = (manualProgress: number) =>
+    withUndo(
+      `Progress of “${project.name}” changed`,
+      () => useStore.getState().updateProject(project.id, {manualProgress}),
+      {field: `progress ${project.id}`},
+    );
   const [bulk, setBulk] = useState(false);
   return (
     <div className="scroll-thin h-full space-y-5 overflow-y-auto p-3">
@@ -70,7 +78,7 @@ export function ProjectDetails({
                 max={100}
                 step={5}
                 value={project.manualProgress}
-                onChange={e => set({manualProgress: Number(e.target.value)})}
+                onChange={e => slide(Number(e.target.value))}
                 className="w-28 accent-accent"
                 aria-label="Progress"
               />
@@ -265,7 +273,7 @@ function BulkAdd({
         className="btn"
         disabled={count === 0 || count > 200}
         onClick={() => {
-          useStore.getState().addItems(
+          addTasks(
             projectId,
             Array.from({length: count}, (_, k) => ({
               kind,

@@ -39,6 +39,7 @@ import {
   removeSession,
   sessionToEvent,
   toggleSession,
+  typeInItem,
   updateSession,
 } from '../actions';
 
@@ -74,9 +75,6 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
   // While the suggestion is open: the time it was opened, in minutes.
   const [suggestAt, setSuggestAt] = useState<number | null>(null);
   const today = useToday();
-  // A text field has its own undo, so its text isn't recorded.
-  const setText = (patch: Pick<Partial<Item>, 'title' | 'notes'>) =>
-    useStore.getState().updateItem(item.id, patch);
   const set = (patch: Partial<Item>, message: string) =>
     changeItem(item, patch, message);
   const project = projects.find(p => p.id === item.projectId);
@@ -93,7 +91,9 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
         <div className="min-w-0 flex-1">
           <BufferedInput
             value={item.title}
-            onCommit={title => title.trim() && setText({title: title.trim()})}
+            onCommit={title =>
+              title.trim() && typeInItem(item, {title: title.trim()})
+            }
             className={`w-full rounded px-1 text-base font-semibold text-strong hover:bg-raised focus:bg-raised ${isItemDone(item) ? 'line-through decoration-dim' : ''}`}
           />
           <div className="mt-1.5 flex flex-wrap items-center gap-2 px-1">
@@ -291,7 +291,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             className="field scroll-thin h-36 w-full resize-y tabular-nums text-[12px]"
             placeholder="Markdown: details, links, where you stopped…"
             value={item.notes ?? ''}
-            onCommit={notes => setText({notes})}
+            onCommit={notes => typeInItem(item, {notes})}
           />
         ) : (
           <div
