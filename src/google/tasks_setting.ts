@@ -1,4 +1,5 @@
 import {useStore} from '../store';
+import {withUndo} from '../toast';
 import {useGoogle} from './auth';
 
 /**
@@ -25,6 +26,10 @@ export function setUpGoogleTasks() {
   });
   useGoogle.subscribe((s, prev) => {
     if (s.tasks !== prev.tasks && s.tasks !== inData())
-      useStore.getState().setGoogleTasks(s.tasks);
+      withUndo(
+        s.tasks ? 'Google Tasks shown' : 'Google Tasks hidden',
+        () => useStore.getState().setGoogleTasks(s.tasks),
+        {quiet: true},
+      );
   });
 }

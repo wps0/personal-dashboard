@@ -17,6 +17,7 @@ import {
 import {createContext, useContext, useMemo, useState} from 'react';
 import {
   addGroup,
+  addTasks,
   advanceStatus,
   deleteGroup,
   deleteItems,
@@ -236,7 +237,7 @@ function AddTask({project}: {project: Project}) {
   const [groupId, setGroupId] = useState('');
   const add = () => {
     if (!title.trim()) return;
-    useStore.getState().addItems(project.id, [
+    addTasks(project.id, [
       {
         kind,
         title: title.trim(),

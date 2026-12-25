@@ -1084,8 +1084,11 @@ open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
   dates and estimate. Direct manipulation is
   recorded quietly, without a toast. A step only undoes while the data is
   exactly what it left behind, so several Ctrl+Z presses walk back in order,
-  and undo never drops a change it didn't record. Text edits use the field's
-  own undo.
+  and undo never drops a change it didn't record. So every change made in the
+  app is recorded, settings and text too; only what comes from sync, an import
+  or a reset isn't. While you type, Ctrl+Z is the field's own undo; once
+  you've left it, it takes back what was typed there in one go (up to a pause
+  of 30 s, `UNDO_TYPING_PAUSE_MS`). Typing doesn't bring up the undo bar.
 - **Later:** redo (Ctrl+Shift+Z), `/` search, and keyboard dragging (dnd-kit's
   keyboard sensor).
 

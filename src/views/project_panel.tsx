@@ -74,13 +74,16 @@ import {useStore} from '../store';
 import {useUi} from '../ui';
 import {
   addGroup,
+  addTasks,
   changeItem,
+  changeProject,
   deleteGroup,
   deleteItem as deleteItemAction,
   foldGroup,
   moveGroup,
   moveToGroup,
   renameGroup,
+  typeDescription,
 } from '../actions';
 import {
   clicksSuppressed,
@@ -192,8 +195,7 @@ function Header({
 }) {
   const area = useStore(s => s.data.areas.find(a => a.id === project.areaId));
   const today = useToday();
-  const set = (patch: Partial<Project>) =>
-    useStore.getState().updateProject(project.id, patch);
+  const set = (patch: Partial<Project>) => changeProject(project, patch);
 
   return (
     <div className="shrink-0 space-y-2 border-b border-line px-3 py-2">
@@ -1164,7 +1166,7 @@ function AddItem({
 
   const submit = () => {
     if (!title.trim()) return;
-    useStore.getState().addItems(projectId, [
+    addTasks(projectId, [
       {
         kind,
         title: title.trim(),
@@ -1290,9 +1292,7 @@ function DescriptionEditor({
       className={`field scroll-thin resize-none tabular-nums text-[12px] ${className}`}
       placeholder={'## Goals\n- …\n\n## Links\n- …\n\n## Decisions\n- …'}
       value={project.overviewDoc}
-      onCommit={overviewDoc =>
-        useStore.getState().updateProject(project.id, {overviewDoc})
-      }
+      onCommit={text => typeDescription(project, text)}
     />
   );
 }
@@ -1409,7 +1409,9 @@ function Log({project}: {project: Project}) {
   const [text, setText] = useState('');
   const submit = () => {
     if (!text.trim()) return;
-    addLog(project.id, text.trim());
+    withUndo('Log entry added', () => addLog(project.id, text.trim()), {
+      quiet: true,
+    });
     setText('');
   };
   return (
@@ -1455,7 +1457,11 @@ function LogEntryRow({
   const [text, setText] = useState(entry.text);
   const save = () => {
     if (text.trim() && text.trim() !== entry.text)
-      useStore.getState().updateLog(projectId, entry.id, text.trim());
+      withUndo(
+        'Log entry changed',
+        () => useStore.getState().updateLog(projectId, entry.id, text.trim()),
+        {quiet: true},
+      );
     setEditing(false);
   };
   const stamp = (iso: string) => formatDateTime(new Date(iso));

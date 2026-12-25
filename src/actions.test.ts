@@ -3,13 +3,18 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   backToWeek,
   addGroup,
+  addProject,
   addReserved,
   addSessionFor,
+  addTasks,
   carryOver,
+  changeDayCapacity,
   changeItem,
+  changeProject,
   deleteArea,
   advanceStatus,
   deleteGroup,
+  deleteItem,
   deleteItems,
   eventToSession,
   eventToTask,
@@ -29,6 +34,10 @@ import {
   setStatus,
   setWeekCapacity,
   setWeekTarget,
+  typeDayNote,
+  typeDescription,
+  typeInItem,
+  typeMonthNote,
   updateWorkSpan,
 } from './actions';
 import * as pb from './gen/dashboard/data_pb';
@@ -818,5 +827,32 @@ describe('backToWeek', () => {
     backToWeek(session, '2020-01-06');
     expect(all().map(isPick)).toEqual([true]);
     expect(all()[0].plannedHours).toBe(1);
+  });
+});
+
+describe('undo after other changes', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', {setTimeout: () => 0});
+    useStore.getState().replaceAll(emptyData());
+    useToasts.setState({toasts: []});
+    clearHistory();
+  });
+
+  it('still brings back a deleted task', () => {
+    const area = useStore.getState().addArea('University');
+    const projectId = addProject(area, 'Analiza');
+    addTasks(projectId, [{title: 'Lab 1'}, {title: 'Lab 2'}]);
+    const {data} = useStore.getState();
+    const [project] = data.projects;
+    deleteItem(data.items[0]);
+    addTasks(projectId, [{title: 'Lab 3'}]);
+    typeInItem(useStore.getState().data.items[0], {notes: 'Bring the kit'});
+    typeDayNote('2999-10-12', 'Dentist');
+    typeMonthNote('2999-10', 'Thesis');
+    typeDescription(project, '## Goals');
+    changeProject(project, {name: 'Analiza 2'});
+    changeDayCapacity('2999-10-12', {delta: -1});
+    for (let i = 0; i < 8; i++) undoLast();
+    expect(useStore.getState().data).toBe(data);
   });
 });
