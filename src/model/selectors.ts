@@ -271,6 +271,11 @@ export function defaultAllocationHours(remaining: number | undefined): number {
   return Math.min(remaining, 2);
 }
 
+/** The hours a session gets on a day: of a pick, up to the usual length. */
+export function hoursOnDay(a: Allocation): number {
+  return isPick(a) ? defaultAllocationHours(a.plannedHours) : a.plannedHours;
+}
+
 /** Due date (undated last), then class date, then title with numeric awareness ("Lecture 2" < "Lecture 10"). */
 export function compareItems(a: Item, b: Item): number {
   const da = a.dueDate ?? '9999';

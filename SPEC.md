@@ -180,6 +180,12 @@ Each day box is a hybrid of three parts:
 3. A freeform text area for anything else.
 
 - **Planning is manual.** Drag items or allocations into days and set hours.
+- **By the hour.** **Days | Hours** at the top right (remembered per device)
+  shows the same week on the calendar's time grid (3.4), with the tasks box
+  beside it (under it below 1024px). Dropped on the grid, a task gets a day
+  and a time; dropped on a day's all-day row, the day only. A session dragged
+  onto the box goes back to No day yet. Day notes and the switch for past
+  days are in Days only.
 - **Next week's days in place.** Late in the week the days ahead matter more
   than the ones gone by:
   - **Past days: next week** (a switch in the top bar, on this week only,
@@ -269,9 +275,9 @@ Each day box is a hybrid of three parts:
     total counts it, in a lighter part of the bar, so you see when the week
     is full before placing anything.
     **No day yet**, beside the list, holds what's picked until it's placed or
-    dropped (×): drag it onto a day, or **Place** it from a menu of lengths
-    and days. Either plans up to 2h (the menu can say another length) and
-    keeps the rest there. A session dragged onto the box goes back to it.
+    dropped (×): drag it onto a day, or **Place** it from a menu: a length,
+    a start time if you like, and the day. Either plans up to 2h (the menu
+    can say another length) and keeps the rest there. A session dragged onto the box goes back to it.
     The rest of the backlog is folded under **Other tasks**: open items that
     still need time on the plan. For items with an
     estimate, that is while spent + planned hours are below the estimate; for
@@ -295,8 +301,8 @@ Each day box is a hybrid of three parts:
   - **Missed** sessions are at the top with **Today** and **Tomorrow**
     (one tap moves one) and ⋯ for another day or removing it.
   - **To plan** lists what the week needs, where one tap picks a task
-    (**+ 5h 30m**) and the next places it (**Place**), then the rest of the
-    backlog with a filter by area and Plan on each task: a day, or the week
+    (**+ 5h 30m**) and the next places it (**Place**: a length, any time or
+    an hour, and the day), then the rest of the backlog with a filter by area and Plan on each task: a day, or the week
     with no day yet.
   - **No day yet** is above the days, with **Place** on each task. **+ plan**
     on a day lists those first.

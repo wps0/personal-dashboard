@@ -59,6 +59,7 @@ const ALL_DAY_KEY = 'personal-dashboard/all-day-collapsed';
 const GROUPS_KEY = 'personal-dashboard/collapsed-groups';
 const DESCRIPTION_KEY = 'personal-dashboard/description-collapsed';
 const ROLLOVER_KEY = 'personal-dashboard/week-rollover';
+const WEEK_HOURS_KEY = 'personal-dashboard/week-hours';
 
 function loadList(key: string): string[] {
   try {
@@ -102,6 +103,8 @@ interface UiState {
   descriptionCollapsed: boolean;
   /** The week journal shows next week's day in place of each past day. Per device. */
   weekRollover: boolean;
+  /** The Week page shows its days by the hour. Per device. */
+  weekHours: boolean;
   /** Dialogs: shortcut help, go-to-date, reviewing new USOS classes, importing a curriculum, tasks from a prompt, or reviewing sync conflicts. */
   dialog:
     'help' | 'goto' | 'usos' | 'curriculum' | 'prompt' | 'conflicts' | null;
@@ -126,6 +129,7 @@ interface UiState {
   setAllDayCollapsed(collapsed: boolean): void;
   setDescriptionCollapsed(collapsed: boolean): void;
   setWeekRollover(on: boolean): void;
+  setWeekHours(on: boolean): void;
 }
 
 /**
@@ -174,6 +178,13 @@ export const useUi = create<UiState>()((set, get) => ({
   weekRollover: (() => {
     try {
       return localStorage.getItem(ROLLOVER_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  })(),
+  weekHours: (() => {
+    try {
+      return localStorage.getItem(WEEK_HOURS_KEY) === 'true';
     } catch {
       return false;
     }
@@ -232,6 +243,10 @@ export const useUi = create<UiState>()((set, get) => ({
   setWeekRollover: weekRollover => {
     set({weekRollover});
     save(ROLLOVER_KEY, weekRollover);
+  },
+  setWeekHours: weekHours => {
+    set({weekHours});
+    save(WEEK_HOURS_KEY, weekHours);
   },
 }));
 
