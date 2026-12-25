@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {CLIMB_TODAY_SESSIONS, CLIMB_TODAY_SESSIONS_WIDE} from '../config';
 import {Tile, trendOf} from './charts';
 import {SessionRow} from './history_view';
+import {gradeRange} from './session_shape';
 import {ForgottenSession} from './session_view';
 import {settingsOf, type ClimbData} from './model/data';
 import {monthName, today} from './model/dates';
@@ -181,6 +182,7 @@ function LastSessions({data}: {data: ClimbData}) {
     wide ? CLIMB_TODAY_SESSIONS_WIDE : CLIMB_TODAY_SESSIONS,
   );
   if (!sessions.length) return null;
+  const range = gradeRange(sessions, systemOf(settingsOf(data)));
   return (
     <Section
       title={sessions.length === 1 ? 'Last session' : 'Last sessions'}
@@ -192,7 +194,7 @@ function LastSessions({data}: {data: ClimbData}) {
     >
       <ul className={LIST}>
         {sessions.map(s => (
-          <SessionRow key={s.id} session={s} />
+          <SessionRow key={s.id} session={s} range={wide ? range : undefined} />
         ))}
       </ul>
     </Section>
