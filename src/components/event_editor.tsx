@@ -31,7 +31,13 @@ import type {CalendarEvent} from '../model/types';
 import {useLookups} from '../hooks';
 import {EventColor, ItemKind} from '../model/types';
 import {useStore} from '../store';
-import {DRAFT_MODES, useUi, type Draft, type DraftMode} from '../ui';
+import {
+  DRAFT_MODES,
+  followEvent,
+  useUi,
+  type Draft,
+  type DraftMode,
+} from '../ui';
 import {BufferedInput, BufferedTextarea} from './buffered';
 import {DateField} from './date_field';
 import {EventColorRow} from './event_color_picker';
@@ -658,8 +664,7 @@ export function EventEditor({eventId}: {eventId: string}) {
   }, [editing]);
   const edit = useCallback(
     (patch: EventPatch, to: Scope = scope) => {
-      const key = editEvent(eventId, to, patch);
-      if (key !== eventId) useUi.getState().openEvent(key, true);
+      followEvent(eventId, editEvent(eventId, to, patch));
     },
     [eventId, scope],
   );
@@ -680,12 +685,9 @@ export function EventEditor({eventId}: {eventId: string}) {
       return;
     }
     setConverting(null);
-    const key = setEventKind(
-      eventId,
-      scope,
-      t === 'reserved' ? pb.EventKind.RESERVED : pb.EventKind.UNSPECIFIED,
-    );
-    if (key !== eventId) useUi.getState().openEvent(key, true);
+    const kind =
+      t === 'reserved' ? pb.EventKind.RESERVED : pb.EventKind.UNSPECIFIED;
+    followEvent(eventId, setEventKind(eventId, scope, kind));
   };
   return (
     <div

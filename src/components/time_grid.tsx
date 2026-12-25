@@ -81,7 +81,7 @@ import {isHoursOnly, spansOn} from '../model/work';
 import {href} from '../router';
 import {eventStyle} from '../event_colors';
 import {useStore} from '../store';
-import {draftAt, useUi} from '../ui';
+import {blockKey, draftAt, useUi} from '../ui';
 import {CapacityBadge} from './capacity_badge';
 import {DueChip} from './due_chip';
 import {GoogleTaskChip} from './google_task';
@@ -650,7 +650,7 @@ const Strip = memo(function Strip(props: {
   const hasDraft = useUi(s => !!s.draft?.allDay && s.draft.date === date);
   const collapsed = useUi(s => s.allDayCollapsed);
   const chips = [
-    ...events.map(e => <AllDayChip key={e.id} event={e} />),
+    ...events.map(e => <AllDayChip key={blockKey(e.id)} event={e} />),
     ...google.map(e => <GoogleChip key={e.key} ev={e} variant="strip" />),
     ...due.map(i => (
       <DraggableDue
@@ -988,7 +988,7 @@ const Column = memo(function Column({
     >
       {reserved.map(r => (
         <ReservedBlock
-          key={`${r.key}@${r.start}`}
+          key={`${blockKey(r.key)}@${r.start}`}
           span={r}
           hourHeight={hourHeight}
         />
@@ -998,7 +998,7 @@ const Column = memo(function Column({
       ))}
       {events.map(e => (
         <EventBlock
-          key={e.id}
+          key={blockKey(e.id)}
           event={e}
           pos={layout.get(e.id)}
           hourHeight={hourHeight}

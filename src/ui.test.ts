@@ -9,7 +9,7 @@ vi.stubGlobal('localStorage', {
 
 const {emptyData} = await import('./model/types');
 const {useStore} = await import('./store');
-const {adoptFoldedGroups, useUi} = await import('./ui');
+const {adoptFoldedGroups, blockKey, followEvent, useUi} = await import('./ui');
 
 const KEY = 'personal-dashboard/collapsed-groups';
 
@@ -47,6 +47,19 @@ describe('adoptFoldedGroups', () => {
 });
 
 describe('the event card', () => {
+  it('stays on the same block when its event gets another key', () => {
+    useUi.getState().openEvent('series@2026-10-14', true);
+    followEvent('series@2026-10-14', 'own');
+    expect(useUi.getState()).toMatchObject({
+      openEventId: 'own',
+      editingEvent: true,
+    });
+    expect(blockKey('own')).toBe('series@2026-10-14');
+    followEvent('own', 'own@2026-10-14');
+    expect(blockKey('own@2026-10-14')).toBe('series@2026-10-14');
+    expect(blockKey('series@2026-10-21')).toBe('series@2026-10-21');
+  });
+
   it('opens read-only; editing only when asked, and never for no card', () => {
     useUi.getState().openEvent('e1');
     expect(useUi.getState()).toMatchObject({
