@@ -128,6 +128,27 @@ interface UiState {
   setWeekRollover(on: boolean): void;
 }
 
+/**
+ * Events whose key changed while their card was open (an occurrence becoming
+ * an event of its own), with the key they were first shown as.
+ */
+const firstKeys = new Map<string, string>();
+
+/**
+ * The React key of an event's block: it stays when a change in the event's
+ * card gives it a new key, so the card stays too, with what's being typed.
+ */
+export function blockKey(eventKey: string): string {
+  return firstKeys.get(eventKey) ?? eventKey;
+}
+
+/** Keeps the card being edited open on its event, shown as `to` from now on. */
+export function followEvent(from: string, to: string) {
+  if (from === to) return;
+  firstKeys.set(to, blockKey(from));
+  useUi.getState().openEvent(to, true);
+}
+
 export const useUi = create<UiState>()((set, get) => ({
   openItemId: null,
   openEventId: null,

@@ -29,7 +29,7 @@ import {dueByDay} from '../model/selectors';
 import type {Allocation, CalendarEvent, ISODate, Item} from '../model/types';
 import {eventStyle} from '../event_colors';
 import {useStore} from '../store';
-import {draftAt, useUi} from '../ui';
+import {blockKey, draftAt, useUi} from '../ui';
 import {DueChip} from './due_chip';
 import {GoogleTaskChip} from './google_task';
 import {useGoogleTasks} from '../google/use_google_tasks';
@@ -283,7 +283,7 @@ const Cell = memo(function Cell({
         ) : x.kind === 'google' ? (
           <GoogleChip key={x.ev.key} ev={x.ev} variant="month" />
         ) : x.kind === 'event' ? (
-          <EventChip key={x.event.id} event={x.event} />
+          <EventChip key={blockKey(x.event.id)} event={x.event} />
         ) : (
           <AllocChip key={x.alloc.id} alloc={x.alloc} lookups={lookups} />
         ),

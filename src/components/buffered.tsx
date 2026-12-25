@@ -9,6 +9,15 @@ import {
 import {useLatest} from '../hooks';
 
 /**
+ * Whether the stored `value` is what the typed `text` was made into: trimmed,
+ * or a default for an empty title.
+ */
+export function madeFrom(text: string, value: string): boolean {
+  const typed = text.trim();
+  return !typed || value === typed;
+}
+
+/**
  * Keeps keystrokes local and writes to the store after a short pause (and on
  * blur/unmount), so typing re-renders only this field instead of the whole view.
  */
@@ -18,6 +27,7 @@ function useBuffered(
   delay: number,
 ) {
   const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const commitRef = useLatest(onCommit);
@@ -32,9 +42,11 @@ function useBuffered(
   }, [commitRef]);
 
   // Accept outside changes (import, other views) when we have nothing pending.
+  // While typing pauses, the text stays as typed until the field is left.
   useEffect(() => {
-    if (pending.current === null) setText(value);
-  }, [value]);
+    if (pending.current === null)
+      setText(t => (focused && madeFrom(t, value) ? t : value));
+  }, [value, focused]);
   useEffect(() => flush, [flush]);
   // The page is closing: hand over what's typed before autosave (which listens
   // to the same events) saves.
@@ -54,7 +66,12 @@ function useBuffered(
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, delay);
   };
-  return {text, change, flush};
+  const focus = () => setFocused(true);
+  const blur = () => {
+    flush();
+    setFocused(false);
+  };
+  return {text, change, focus, blur};
 }
 
 type TextareaProps = Omit<
@@ -70,17 +87,22 @@ export function BufferedTextarea({
   value,
   onCommit,
   delay = 400,
+  onFocus,
   onBlur,
   ...rest
 }: TextareaProps) {
-  const {text, change, flush} = useBuffered(value, onCommit, delay);
+  const {text, change, focus, blur} = useBuffered(value, onCommit, delay);
   return (
     <textarea
       {...rest}
       value={text}
       onChange={e => change(e.target.value)}
+      onFocus={e => {
+        focus();
+        onFocus?.(e);
+      }}
       onBlur={e => {
-        flush();
+        blur();
         onBlur?.(e);
       }}
     />
@@ -100,18 +122,23 @@ export function BufferedInput({
   value,
   onCommit,
   delay = 400,
+  onFocus,
   onBlur,
   onKeyDown,
   ...rest
 }: InputProps) {
-  const {text, change, flush} = useBuffered(value, onCommit, delay);
+  const {text, change, focus, blur} = useBuffered(value, onCommit, delay);
   return (
     <input
       {...rest}
       value={text}
       onChange={e => change(e.target.value)}
+      onFocus={e => {
+        focus();
+        onFocus?.(e);
+      }}
       onBlur={e => {
-        flush();
+        blur();
         onBlur?.(e);
       }}
       onKeyDown={e => {

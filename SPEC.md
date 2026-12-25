@@ -434,7 +434,9 @@ and details, as tabs in the side panel.
     its line breaks. **✎** (or **e**) makes it editable, with the cursor in
     the title; changes apply as they're made, and **Done** goes back to
     reading. A card opens read-only every time; one whose occurrence gets
-    an id of its own while being edited stays in editing.
+    an id of its own while being edited stays as it is, with the cursor in
+    place. A title or description is saved in a pause while typing, and the
+    field keeps the text as typed until it's left.
   - **Changing an entry's type:** the event card (events and reserved time),
     once ✎ is pressed, has the same **Event | Time block | Task | Reserved**
     tabs as the create card, under the title.
