@@ -171,8 +171,8 @@ export function backlogItems(
     if (isItemDone(item) || !activeProjects.has(item.projectId)) continue;
     const list = allocs.get(item.id) ?? [];
     if (item.estimateHours != null && item.estimateHours > 0) {
-      const remaining = item.estimateHours - committedHours(list);
-      if (remaining > 0) out.push({item, remaining});
+      const remaining = hoursBreakdown(item.estimateHours, list).unplanned;
+      if (remaining) out.push({item, remaining});
     } else if (!list.some(a => a.date >= today || !a.done)) {
       out.push({item});
     }
