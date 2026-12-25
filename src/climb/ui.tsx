@@ -14,8 +14,14 @@ import {
   Settings,
 } from 'lucide-react';
 import {Undo2, X} from 'lucide-react';
-import {useEffect, useRef, useSyncExternalStore, type ReactNode} from 'react';
-import {CLIMB_UNDO_BAR_MS} from '../config';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import {CLIMB_TAB_SLIDE_MS, CLIMB_UNDO_BAR_MS} from '../config';
 import {href, type Route} from './router';
 import {dismissBar, setNotice, undo, useClimb} from './store';
 
@@ -137,7 +143,7 @@ export function TopBar({active}: {active: Tab | null}) {
               aria-current={on ? 'page' : undefined}
               className={`relative flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium ${on ? 'text-accent' : 'text-dim hover:text-fg'}`}
             >
-              {on && <TabPill name="climb-top-tab" tint="bg-accent/15" />}
+              {on && <TabPill bar="top" tint="bg-accent/15" />}
               <Icon size={16} className="relative" aria-hidden />
               <span className="relative">{label}</span>
             </a>
@@ -149,16 +155,31 @@ export function TopBar({active}: {active: Tab | null}) {
   );
 }
 
-/**
- * The current tab's background, on its own so that a screen change slides
- * it over to the new tab (climb.css) while the icons stay put.
- */
-function TabPill({name, tint}: {name: string; tint: string}) {
+/** Where each bar's pill last was: a new screen draws its bars anew. */
+const pillAt = new Map<string, number>();
+
+/** The current tab's background; it slides over from the last tab's. */
+function TabPill({bar, tint}: {bar: string; tint: string}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const pill = ref.current!;
+    const {left, width} = pill.getBoundingClientRect();
+    // Not shown at this window size.
+    if (!width) return;
+    const from = pillAt.get(bar);
+    pillAt.set(bar, left);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (from === undefined || still) return;
+    pill.animate(
+      [{transform: `translateX(${from - left}px)`}, {transform: 'none'}],
+      {duration: CLIMB_TAB_SLIDE_MS, easing: 'ease-out'},
+    );
+  }, [bar]);
   return (
     <span
+      ref={ref}
       aria-hidden
       className={`absolute inset-0 rounded-full ${tint}`}
-      style={{viewTransitionName: name}}
     />
   );
 }
@@ -179,7 +200,7 @@ function Tabs({active}: {active: Tab}) {
             <span
               className={`relative flex h-8 w-16 items-center justify-center ${on ? 'text-accent' : ''}`}
             >
-              {on && <TabPill name="climb-tab" tint="bg-accent/20" />}
+              {on && <TabPill bar="bottom" tint="bg-accent/20" />}
               <Icon size={22} className="relative" aria-hidden />
             </span>
             {label}

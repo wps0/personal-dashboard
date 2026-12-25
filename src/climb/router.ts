@@ -4,7 +4,6 @@
  */
 
 import {useSyncExternalStore} from 'react';
-import {flushSync} from 'react-dom';
 
 export type Route =
   | {name: 'today'}
@@ -52,15 +51,8 @@ export function href(route: Route): string {
 }
 
 function subscribe(onChange: () => void) {
-  // A new screen comes in as a view transition where the browser has them
-  // (climb.css): the tab's pill slides over, the rest cross-fades.
-  const changed = () => {
-    if ('startViewTransition' in document)
-      document.startViewTransition(() => flushSync(onChange));
-    else onChange();
-  };
-  window.addEventListener('hashchange', changed);
-  return () => window.removeEventListener('hashchange', changed);
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
 }
 
 /** The screen the address shows. */

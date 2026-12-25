@@ -59,22 +59,3 @@
     --grade-6: #0a2a52;
   }
 }
-
-/* Changing screens (router.ts): the active tab's pill slides to the new tab
-   while the screen cross-fades. */
-::view-transition-group(climb-tab),
-::view-transition-group(climb-top-tab) {
-  animation-duration: 280ms;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 160ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
-  }
-}
