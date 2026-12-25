@@ -15,6 +15,7 @@ import {ChevronDown, ChevronLeft, ChevronRight, Redo2} from 'lucide-react';
 import {memo, useCallback, useMemo, useState, type ReactNode} from 'react';
 import {BufferedTextarea} from '../components/buffered';
 import {HoursInput} from '../components/hours_input';
+import {TimeGrid, TimeGridDnd} from '../components/time_grid';
 import {WeekNav} from '../components/week_nav';
 import {NeedList, PickButton, WeekMeter} from '../components/week_needs';
 import {WeekTray} from '../components/week_tray';
@@ -42,6 +43,7 @@ import {
 } from '../model/dates';
 import {
   defaultAllocationHours,
+  hoursOnDay,
   isItemDone,
   missedAllocations,
   urgency,
@@ -70,17 +72,13 @@ type DragData =
 
 const NO_ALLOCS: Allocation[] = [];
 
-/**
- * The drag-and-drop context lives here and must not re-render on data changes:
- * when it does, dnd-kit re-renders every draggable. Data subscriptions live in
- * the children (WeekGrid) instead.
- */
+/** The week, by day (boxes with notes) or by the hour, with its tasks beside it. */
 export function WeekView({week}: {week?: ISODate}) {
   const today = useToday();
   // Always Monday–Sunday: the week start setting is for the calendar. The
   // route holds the Monday; any other day shows the week containing it.
   const start = startOfWeek(week && isISODate(week) ? week : today, MONDAY);
-  const [dragging, setDragging] = useState<DragData | null>(null);
+  const hours = useUi(s => s.weekHours);
   const thisWeek = startOfWeek(today, MONDAY);
   const goWeek = (d: ISODate) => {
     const target = startOfWeek(d, MONDAY);
@@ -92,7 +90,79 @@ export function WeekView({week}: {week?: ISODate}) {
     today: () => goWeek(today),
     goTo: goWeek,
   });
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-2 py-1 sm:px-3">
+        <WeekNav start={start} />
+        {!hours && start === thisWeek && today !== start && <RolloverToggle />}
+        <div className="ml-auto flex">
+          {(
+            [
+              [false, 'Days'],
+              [true, 'Hours'],
+            ] as const
+          ).map(([on, label]) => (
+            <button
+              key={label}
+              aria-pressed={hours === on}
+              onClick={() => useUi.getState().setWeekHours(on)}
+              className={`border-b-2 px-2 py-0.5 ${hours === on ? 'border-accent text-strong' : 'border-transparent text-dim hover:text-fg'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {hours ? (
+        <WeekHours start={start} today={today} />
+      ) : (
+        <WeekDays start={start} today={today} />
+      )}
+    </div>
+  );
+}
 
+interface WeekProps {
+  /** The week's Monday. */
+  start: ISODate;
+  today: ISODate;
+}
+
+/** The week on the calendar's time grid: a task dropped on it gets a time. */
+function WeekHours({start, today}: WeekProps) {
+  const days = useMemo(
+    () => Array.from({length: 7}, (_, i) => addDays(start, i)),
+    [start],
+  );
+  return (
+    <TimeGridDnd>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="min-h-0 min-w-0 flex-1">
+          <TimeGrid days={days} />
+        </div>
+        <HoursTasks start={start} today={today} />
+      </div>
+    </TimeGridDnd>
+  );
+}
+
+function HoursTasks(props: WeekProps) {
+  return (
+    <BacklogBox
+      {...props}
+      lookups={useLookups()}
+      className="m-2 h-2/5 shrink-0 lg:h-auto lg:w-84"
+    />
+  );
+}
+
+/**
+ * The drag-and-drop context lives here and must not re-render on data changes:
+ * when it does, dnd-kit re-renders every draggable. Data subscriptions live in
+ * the children (WeekGrid) instead.
+ */
+function WeekDays({start, today}: WeekProps) {
+  const [dragging, setDragging] = useState<DragData | null>(null);
   const sensors = useDragSensors();
 
   const onDragStart = (e: DragStartEvent) =>
@@ -107,20 +177,10 @@ export function WeekView({week}: {week?: ISODate}) {
       if (drag.kind === 'item')
         planSession(drag.item.id, date, defaultAllocationHours(drag.remaining));
       else if (isPick(drag.alloc))
-        placePick(
-          drag.alloc,
-          date,
-          defaultAllocationHours(drag.alloc.plannedHours),
-        );
+        placePick(drag.alloc, date, hoursOnDay(drag.alloc));
       else if (drag.alloc.date !== date) updateSession(drag.alloc.id, {date});
-    } else if (
-      target === 'backlog' &&
-      drag.kind === 'alloc' &&
-      !drag.alloc.done
-    ) {
-      // It keeps its place in the week, without a day.
-      if (addDays(start, 6) >= today) backToWeek(drag.alloc, start);
-      else removeSession(drag.alloc.id, 'Unscheduled');
+    } else if (target.startsWith('tray|') && drag.kind === 'alloc') {
+      backToWeek(drag.alloc, start);
     }
   };
 
@@ -140,13 +200,7 @@ export function WeekView({week}: {week?: ISODate}) {
       }}
     >
       <DragCancel />
-      <div className="flex h-full flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-2 py-1 sm:px-3">
-          <WeekNav start={start} />
-          {start === thisWeek && today !== start && <RolloverToggle />}
-        </div>
-        <WeekGrid start={start} today={today} />
-      </div>
+      <WeekGrid start={start} today={today} />
       <DragOverlay dropAnimation={null} modifiers={[ghostUnderPointer]}>
         {dragging && <DragPreview drag={dragging} />}
       </DragOverlay>
@@ -173,7 +227,7 @@ function RolloverToggle() {
 
 const NO_FLIPS: ReadonlySet<number> = new Set();
 
-function WeekGrid({start, today}: {start: ISODate; today: ISODate}) {
+function WeekGrid({start, today}: WeekProps) {
   const allocations = useDaySessions();
   const lookups = useLookups();
   const rollover = useUi(s => s.weekRollover);
@@ -244,7 +298,12 @@ function WeekGrid({start, today}: {start: ISODate; today: ISODate}) {
           <div className="grid gap-2 md:col-span-2 md:min-h-0 md:grid-cols-2">
             {days.slice(5).map((d, i) => dayBox(d, i + 5))}
           </div>
-          <BacklogBox lookups={lookups} today={today} start={start} />
+          <BacklogBox
+            lookups={lookups}
+            today={today}
+            start={start}
+            className="min-h-64 md:col-span-3 md:min-h-0"
+          />
         </div>
       </div>
     </div>
@@ -513,16 +572,15 @@ const AllocationContent = memo(function AllocationContent(props: {
   );
 });
 
-const BacklogBox = memo(function BacklogBox(props: {
-  lookups: Lookups;
-  today: ISODate;
-  start: ISODate;
-}) {
-  const {setNodeRef, isOver} = useDroppable({id: 'backlog'});
+const BacklogBox = memo(function BacklogBox({
+  className,
+  ...props
+}: WeekProps & {lookups: Lookups; className: string}) {
+  const {setNodeRef, isOver} = useDroppable({id: `tray|${props.start}`});
   return (
     <section
       ref={setNodeRef}
-      className={`drop-target flex min-h-64 flex-col rounded-lg border bg-panel md:col-span-3 md:min-h-0 ${isOver ? 'is-over border-accent bg-accent/5' : 'border-line'}`}
+      className={`drop-target flex flex-col rounded-lg border bg-panel ${className} ${isOver ? 'is-over border-accent bg-accent/5' : 'border-line'}`}
     >
       <BacklogContents {...props} />
     </section>
@@ -533,11 +591,7 @@ const BacklogContents = memo(function BacklogContents({
   lookups,
   today,
   start,
-}: {
-  lookups: Lookups;
-  today: ISODate;
-  start: ISODate;
-}) {
+}: WeekProps & {lookups: Lookups}) {
   const month = monthKey(addDays(start, 3));
   const items = useStore(s => s.data.items);
   const allocations = useStore(s => s.data.allocations);
@@ -614,11 +668,11 @@ const BacklogContents = memo(function BacklogContents({
                 lookups={lookups}
                 today={today}
               />
-              <div className="mt-1 flex items-center gap-0.5">
+              <div className="mt-1 flex flex-wrap items-center gap-0.5">
                 <button
                   aria-expanded={showBacklog}
                   onClick={() => setUnfolded(!showBacklog)}
-                  className="label mr-auto flex items-center gap-1 rounded px-1 py-0.5 hover:bg-raised"
+                  className="label mr-auto flex items-center gap-1 rounded px-1 py-0.5 whitespace-nowrap hover:bg-raised"
                 >
                   <ChevronDown
                     size={14}
@@ -628,22 +682,25 @@ const BacklogContents = memo(function BacklogContents({
                   {needs.projects.length ? 'Other tasks' : 'Tasks to plan'}
                   <span className="font-normal text-dim">{backlog.length}</span>
                 </button>
-                {showBacklog &&
-                  [null, ...areas].map(a => (
-                    <button
-                      key={a?.id ?? 'all'}
-                      onClick={() => setAreaFilter(a?.id ?? null)}
-                      className={`flex items-center gap-1 rounded px-1.5 text-[11px] ${areaFilter === (a?.id ?? null) ? 'bg-raised text-fg' : 'text-dim hover:text-fg'}`}
-                    >
-                      {a && (
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{background: a.color}}
-                        />
-                      )}
-                      {a ? a.name : 'all'}
-                    </button>
-                  ))}
+                {showBacklog && (
+                  <div className="flex gap-0.5">
+                    {[null, ...areas].map(a => (
+                      <button
+                        key={a?.id ?? 'all'}
+                        onClick={() => setAreaFilter(a?.id ?? null)}
+                        className={`flex items-center gap-1 rounded px-1.5 text-[11px] ${areaFilter === (a?.id ?? null) ? 'bg-raised text-fg' : 'text-dim hover:text-fg'}`}
+                      >
+                        {a && (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{background: a.color}}
+                          />
+                        )}
+                        {a ? a.name : 'all'}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               {!showBacklog ? null : visible.length === 0 ? (
                 <p className="p-3 text-center text-dim">
@@ -651,7 +708,7 @@ const BacklogContents = memo(function BacklogContents({
                 </p>
               ) : (
                 <>
-                  <ul className="grid grid-cols-1 gap-px xl:grid-cols-2">
+                  <ul className="grid grid-cols-1 gap-px xl:@xl:grid-cols-2">
                     {visible.slice(0, backlogRows).map(b => (
                       <BacklogItem
                         key={b.item.id}
@@ -821,9 +878,7 @@ function DragPreview({drag}: {drag: DragData}) {
   const hours =
     drag.kind === 'item'
       ? defaultAllocationHours(drag.remaining)
-      : isPick(drag.alloc)
-        ? defaultAllocationHours(drag.alloc.plannedHours)
-        : drag.alloc.plannedHours;
+      : hoursOnDay(drag.alloc);
   return (
     <div
       className="flex w-56 animate-lift cursor-grabbing items-center gap-2 rounded-md border border-l-2 border-accent/50 bg-raised px-2 py-1 shadow-lg shadow-black/50"

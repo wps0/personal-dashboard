@@ -93,9 +93,16 @@ export function placePick(
   withUndo(message, () => s().placePick(pick.id, date, hours, start), {quiet});
 }
 
-/** Takes a session's day away: it's picked for the week again. */
+/**
+ * Takes a session's day away: it's picked for the week again, or off the plan
+ * when that week is over.
+ */
 export function backToWeek(alloc: Allocation, monday: ISODate) {
-  if (isPick(alloc) && alloc.date === lastDay(monday)) return;
+  if (alloc.done || (isPick(alloc) && alloc.date === lastDay(monday))) return;
+  if (lastDay(monday) < todayISO()) {
+    removeSession(alloc.id, 'Unscheduled');
+    return;
+  }
   withUndo(
     'Back to no day yet',
     () => {

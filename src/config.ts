@@ -78,6 +78,8 @@ export const HOME_CALENDAR_DEFAULT = '3day';
 
 /** The lengths the Plan sheet offers for a session, in hours. */
 export const PLAN_LENGTHS = [0.5, 1, 1.5, 2, 3];
+/** The first and last hour it offers to start at, planning a week. */
+export const PLAN_START_HOURS = [7, 21] as const;
 /** The days the Plan sheet offers, from today or the week shown on. */
 export const PLAN_DAYS = 7;
 /** Tasks offered when planning from a day's side (the Week page's "+ plan"). */

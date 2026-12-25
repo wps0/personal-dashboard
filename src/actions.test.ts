@@ -1,5 +1,5 @@
 import {create} from '@bufbuild/protobuf';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   backToWeek,
   addGroup,
@@ -793,6 +793,9 @@ describe('addSessionFor', () => {
 });
 
 describe('backToWeek', () => {
+  beforeEach(() => vi.setSystemTime('2026-11-10T10:00:00'));
+  afterEach(() => vi.useRealTimers());
+
   it('takes a session’s day away and joins it with the week’s pick, in one undo step', () => {
     vi.stubGlobal('window', {setTimeout: () => 0});
     const s = useStore.getState();
@@ -811,5 +814,9 @@ describe('backToWeek', () => {
     backToWeek(all()[0], '2026-11-09');
     undoLast();
     expect(all()).toHaveLength(2);
+    // Once the week is over, there's nothing to go back to.
+    backToWeek(session, '2020-01-06');
+    expect(all().map(isPick)).toEqual([true]);
+    expect(all()[0].plannedHours).toBe(1);
   });
 });
