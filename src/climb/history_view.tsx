@@ -1,4 +1,5 @@
-import {ChevronRight, History, Timer} from 'lucide-react';
+import {ChevronRight, History, Plus, Timer} from 'lucide-react';
+import {useState} from 'react';
 import {CLIMB_HISTORY_WEEKS} from '../config';
 import {num} from './charts';
 import {settingsOf, type GradeSystem, type Session} from './model/data';
@@ -15,18 +16,30 @@ import {
 } from './model/sessions';
 import {sessionsByMonth, sessionsPerWeek} from './model/stats';
 import {href} from './router';
+import {SessionSheet} from './session_sheet';
 import {useClimb} from './store';
 import {Empty, LIST, Section, TabScreen} from './ui';
 
 export function HistoryView() {
   const data = useClimb(s => s.data);
   const months = sessionsByMonth(data);
+  const [adding, setAdding] = useState(false);
   if (!months.length)
     return (
       <TabScreen tab="history" title="History">
         <Empty icon={History} title="No sessions yet">
-          Every session you finish is listed here.
+          <p>Every session you finish is listed here.</p>
+          {data.places.some(p => !p.archived) && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="mt-4 text-accent"
+            >
+              Add a past session
+            </button>
+          )}
         </Empty>
+        {adding && <SessionSheet onClose={() => setAdding(false)} />}
       </TabScreen>
     );
   const weeks = sessionsPerWeek(data, today(), CLIMB_HISTORY_WEEKS);
@@ -41,9 +54,16 @@ export function HistoryView() {
           <span className="text-[22px] font-semibold text-strong tabular-nums">
             {num(Math.round(average * 10) / 10)}
           </span>
-          <span className="ml-1.5 text-[13px] text-dim">
+          <span className="ml-1.5 flex-1 text-[13px] text-dim">
             sessions a week, the last {CLIMB_HISTORY_WEEKS} weeks
           </span>
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="flex items-center gap-1 text-[14px] text-accent"
+          >
+            <Plus size={15} aria-hidden /> session
+          </button>
         </div>
         <div
           className="mt-1 flex h-16 items-end gap-1.5"
@@ -83,6 +103,7 @@ export function HistoryView() {
           </ul>
         </Section>
       ))}
+      {adding && <SessionSheet onClose={() => setAdding(false)} />}
     </TabScreen>
   );
 }

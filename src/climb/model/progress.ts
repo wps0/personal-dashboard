@@ -7,7 +7,7 @@
 import {timestampMs} from '@bufbuild/protobuf/wkt';
 import {CLIMB_COLUMN_GROUPS, CLIMB_MAX_WEEKS, CLIMB_TOP_N} from '../../config';
 import type {Climb, ClimbData, GradeSystem, Session} from './data';
-import {addDays, isoDate, monthName, shortDate} from './dates';
+import {addDays, daysBetween, isoDate, monthName, shortDate} from './dates';
 import {scale} from './grades';
 import {rank} from './sessions';
 import {dayOf} from './sessions';
@@ -25,14 +25,6 @@ export type CompareWith = 'before' | 'year' | 'none';
 /** Which sessions Progress counts: all gyms, or only `placeId`'s. */
 export interface Filter {
   placeId?: string;
-}
-
-function daysBetween(from: string, to: string): number {
-  const t = (d: string) => {
-    const [y, m, day] = d.split('-').map(Number);
-    return Date.UTC(y, m - 1, day);
-  };
-  return Math.round((t(to) - t(from)) / 86_400_000);
 }
 
 /** The period a preset means on `today`; "all time" starts at the first session. */

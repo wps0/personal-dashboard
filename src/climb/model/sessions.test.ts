@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
-import {timestampFromDate} from '@bufbuild/protobuf/wkt';
 import {emptyData, GradeSystem, type ClimbData} from './data';
 import {atTime} from './dates';
 import {gradeOf, labelOf} from './grades';
 import {addPlace, updatePlace} from './places';
 import {
+  addPastSession,
   climbsOf,
   dayOf,
   deleteClimb,
@@ -116,8 +116,8 @@ describe('after a session', () => {
     const d3 = finishSession(d2, id, at('19:00'));
     const d4 = editSession(d3, id, {
       placeId: two,
-      start: timestampFromDate(at('17:30')),
-      end: timestampFromDate(at('19:45')),
+      start: at('17:30'),
+      end: at('19:45'),
     });
     const s = d4.sessions[0];
     expect([s.placeId, timeOf(s.start), timeOf(s.end)]).toEqual([
@@ -147,5 +147,46 @@ describe('a forgotten session', () => {
     expect(forgottenSince(s, at('22:31'))).toEqual(at('19:30'));
     // With no climbs, from the start.
     expect(forgottenSince(d1.sessions[0], at('21:01'))).toEqual(at('18:00'));
+  });
+});
+
+describe('a past session', () => {
+  const on = (day: number, t: string) => new Date(`2026-11-${day}T${t}:00`);
+
+  it('is added finished, and isn’t taken for the last one', () => {
+    const [d0, one, two] = twoGyms();
+    const [d1, id] = startSession(d0, one, on(21, '18:00'));
+    const [d2] = logClimb(d1, id, font('6A'), 1, on(21, '18:10'));
+    const d3 = finishSession(d2, id, on(21, '19:00'));
+    const [d4] = addPastSession(d3, two, on(14, '17:00'), on(14, '18:30'));
+    expect(runningSession(d4)).toBeUndefined();
+    expect(d4.sessions).toHaveLength(2);
+    // The latest is still the 21st's, at the first gym.
+    expect(nextPlaceId(d4)).toBe(one);
+  });
+
+  it('takes its climbs along to another day', () => {
+    const [d0, one] = twoGyms();
+    // Over the clock change of 25 October.
+    const [d1, id] = addPastSession(
+      d0,
+      one,
+      new Date('2026-10-27T18:00:00'),
+      new Date('2026-10-27T20:00:00'),
+    );
+    const [d2] = logClimb(
+      d1,
+      id,
+      font('6A'),
+      1,
+      new Date('2026-10-27T18:40:00'),
+    );
+    const d3 = editSession(d2, id, {
+      placeId: one,
+      start: new Date('2026-10-23T18:00:00'),
+      end: new Date('2026-10-23T20:00:00'),
+    });
+    const s = d3.sessions[0];
+    expect([dayOf(s), timeOf(s.climbs[0].at)]).toEqual(['2026-10-23', '18:40']);
   });
 });
