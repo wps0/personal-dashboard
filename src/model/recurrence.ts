@@ -186,6 +186,24 @@ function shifted(e: CalendarEvent, n: number): CalendarEvent {
   };
 }
 
+/** How many days `patch` moves an occurrence on `date` by, and the others with it. */
+function daysMoved(date: ISODate, patch: EventPatch): number {
+  return patch.date === undefined ? 0 : daysBetween(date, patch.date);
+}
+
+/**
+ * `x`, an occurrence changed on its own, now from the repeating event
+ * `seriesId`, moved by `n` days: it goes back to that day.
+ */
+function ownFrom(x: CalendarEvent, seriesId: string, n: number): CalendarEvent {
+  const {seriesDate} = x;
+  return {
+    ...x,
+    seriesId,
+    seriesDate: seriesDate === undefined ? undefined : addDays(seriesDate, n),
+  };
+}
+
 /**
  * Repeating event `e` changed as seen on its occurrence `date`: moving that
  * occurrence moves every one; "doesn't repeat" leaves a single event there.
@@ -199,7 +217,7 @@ function changeSeries(
     const once = {...e, ...patch, date: patch.date ?? date, skippedDates: []};
     return {event: once, key: once.id};
   }
-  const n = patch.date === undefined ? 0 : daysBetween(date, patch.date);
+  const n = daysMoved(date, patch);
   const rest: EventPatch = {...patch};
   delete rest.date;
   const event = {...(n ? shifted(e, n) : e), ...rest};
@@ -253,6 +271,7 @@ export function changeEvent(
     const skipping = {...e, skippedDates: [...e.skippedDates, date]};
     return {events: [...replace(events, skipping), own], key: own.id};
   }
+  const n = daysMoved(date, patch);
   if (scope !== 'all' && date > e.date) {
     // From this date on, a repeating event of its own.
     const from: CalendarEvent = {
@@ -263,18 +282,24 @@ export function changeEvent(
     };
     const changed = changeSeries(from, date, patch);
     const kept = replace(events, endedBefore(e, date)).map(x =>
-      x.seriesId === id && x.date >= date ? {...x, seriesId: from.id} : x,
+      x.seriesId === id && (x.seriesDate ?? x.date) >= date
+        ? ownFrom(x, from.id, n)
+        : x,
     );
     return {events: [...kept, changed.event], key: changed.key};
   }
   const changed = changeSeries(e, date, patch);
-  return {events: replace(events, changed.event), key: changed.key};
+  const kept = n
+    ? events.map(x => (x.seriesId === id ? ownFrom(x, id, n) : x))
+    : events;
+  return {events: replace(kept, changed.event), key: changed.key};
 }
 
 /**
  * The events after giving an occurrence that was changed on its own (`key`)
  * back to its repeating event: the change is dropped and the repeating event
- * happens on that date again. Unchanged if it can't be (no repeating event).
+ * happens on that date again. The same array if it can't be: there's no
+ * repeating event, or it no longer falls on that date.
  */
 export function restoreOccurrence(
   events: CalendarEvent[],
@@ -289,6 +314,7 @@ export function restoreOccurrence(
     ...series,
     skippedDates: series.skippedDates.filter(d => d !== own.seriesDate),
   };
+  if (!happensOn(back, own.seriesDate)) return events;
   return replace(
     events.filter(x => x.id !== own.id),
     back,

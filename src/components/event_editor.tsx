@@ -50,6 +50,7 @@ import * as pb from '../gen/dashboard/data_pb';
 import {
   describeRecurrence,
   parseKey,
+  restoreOccurrence,
   shownEvent,
   type EventPatch,
   type Scope,
@@ -626,11 +627,8 @@ export function EventEditor({eventId}: {eventId: string}) {
   const event = useMemo(() => shownEvent(events, eventId), [events, eventId]);
   const occurrence = parseKey(eventId).date !== undefined;
   const reserved = !!event && isReserved(event);
-  // Changed on its own, and its repeating event is still there.
-  const inSeries =
-    !!event?.seriesId &&
-    event.seriesDate !== undefined &&
-    events.some(e => e.id === event.seriesId && e.recurrence);
+  // Changed on its own, and its repeating event can happen there again.
+  const inSeries = !!event && restoreOccurrence(events, event.id) !== events;
   const [scope, setScope] = useState<Scope>('this');
   // Turning it into a task or a time block, once confirmed in the panel.
   const [converting, setConverting] = useState<'task' | 'block' | null>(null);

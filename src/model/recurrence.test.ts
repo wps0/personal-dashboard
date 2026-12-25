@@ -285,6 +285,74 @@ describe('back to the repeating event', () => {
     expect(happensOn(back[0], '2026-10-21')).toBe(true);
   });
 
+  it('goes to the moved date after all events were moved to another day', () => {
+    const own = changeEvent(
+      [event({unit: WEEK})],
+      'gym@2026-10-21',
+      'this',
+      {title: 'Swim'},
+      newId,
+    );
+    for (const [scope, key] of [
+      ['all', 'gym@2026-10-28'],
+      ['following', 'gym@2026-10-14'],
+    ] as const) {
+      const date = scope === 'all' ? '2026-10-29' : '2026-10-15';
+      const moved = changeEvent(own.events, key, scope, {date}, newId);
+      const back = restoreOccurrence(moved.events, own.key);
+      expect(back).toHaveLength(1);
+      expect(happensOn(back[0], '2026-10-22')).toBe(true);
+    }
+  });
+
+  it('goes to the right half after "this and following", whatever day it was moved to', () => {
+    // The class of 21 Oct put off to 5 Nov, the one of 11 Nov held on 26 Oct.
+    let r = {events: [event({unit: WEEK})], key: ''};
+    const change = (date: string, to: string) => {
+      r = changeEvent(r.events, `gym@${date}`, 'this', {date: to}, newId);
+      return r.key;
+    };
+    const late = change('2026-10-21', '2026-11-05');
+    const early = change('2026-11-11', '2026-10-26');
+    const split = changeEvent(
+      r.events,
+      'gym@2026-10-28',
+      'following',
+      {date: '2026-10-29'},
+      newId,
+    ).events;
+    const dates = (events: CalendarEvent[]) =>
+      ['2026-10-21', '2026-11-12'].filter(
+        d => eventsByDay(events, [d]).get(d)!.length,
+      );
+    expect(dates(split)).toEqual([]);
+    expect(dates(restoreOccurrence(split, late))).toEqual(['2026-10-21']);
+    expect(dates(restoreOccurrence(split, early))).toEqual(['2026-11-12']);
+  });
+
+  it('isn’t possible once the repeating event no longer falls on its date', () => {
+    const own = changeEvent(
+      [event({unit: WEEK})],
+      'gym@2026-10-21',
+      'this',
+      {title: 'Swim'},
+      newId,
+    );
+    const fridays = changeEvent(
+      own.events,
+      'gym@2026-10-14',
+      'all',
+      {
+        recurrence: create(pb.RecurrenceSchema, {
+          unit: WEEK,
+          weekdays: [FRIDAY],
+        }),
+      },
+      newId,
+    ).events;
+    expect(restoreOccurrence(fridays, own.key)).toBe(fridays);
+  });
+
   it('leaves events alone without a repeating event to go back to', () => {
     const lone = event(undefined, {
       id: 'x',

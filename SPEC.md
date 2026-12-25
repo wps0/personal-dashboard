@@ -476,7 +476,8 @@ and details, as tabs in the side panel.
     - Delete offers the same three choices, with Undo.
     - An occurrence changed on its own remembers its date in the repeating
       event; its card offers **Back to the repeating event**, which drops
-      the change.
+      the change. The date moves along when the repeating event moves to
+      another day.
 - **Dragging** shows where the block will land, snapped to 15 minutes, with
   its new time ("20:00 – 21:30"), and the drop lands exactly there. The
   target is the column under the pointer. Over the all-day row, month cells
