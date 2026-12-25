@@ -5,6 +5,7 @@
 import {
   BriefcaseBusiness,
   CalendarDays,
+  ChartNoAxesGantt,
   FolderKanban,
   House,
   NotebookPen,
@@ -24,6 +25,7 @@ export interface Page {
 export const PAGES: readonly Page[] = [
   {route: {name: 'home'}, label: 'Home', icon: House},
   {route: {name: 'week'}, label: 'Week', icon: NotebookPen},
+  {route: {name: 'plan'}, label: 'Plan', icon: ChartNoAxesGantt},
   {route: {name: 'projects'}, label: 'Projects', icon: FolderKanban},
   {route: {name: 'calendar'}, label: 'Calendar', icon: CalendarDays},
   {route: {name: 'work'}, label: 'Work', icon: BriefcaseBusiness},

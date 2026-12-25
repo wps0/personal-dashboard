@@ -25,6 +25,7 @@ interface KeyLike {
 const PAGES = [
   'home',
   'week',
+  'plan',
   'projects',
   'calendar',
   'work',

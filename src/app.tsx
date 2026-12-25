@@ -23,6 +23,7 @@ import {useTheme, type ThemeChoice} from './theme';
 import {useMediaQuery} from './hooks';
 import {useUi} from './ui';
 import {CalendarView} from './views/calendar_view';
+import {PlanView} from './views/plan_view';
 import {HomeView} from './views/home_view';
 import {TodayView} from './views/today_view';
 import {WeekPhoneView} from './views/week_phone_view';
@@ -169,6 +170,8 @@ function Page({route}: {route: Route}) {
       return <CalendarView view={route.view} date={route.date} />;
     case 'projects':
       return <ProjectsView selectedId={route.id} />;
+    case 'plan':
+      return <PlanView />;
     case 'work':
       return <WorkView week={route.week} />;
     case 'settings':
