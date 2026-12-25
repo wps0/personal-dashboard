@@ -114,7 +114,7 @@ On first launch, choose **Load sample data** to explore, or create empty areas.
 - **Keyboard**: Google-Calendar-style shortcuts.
   - `j` / `k`: next / previous period; `t`: today; `g`: go to date;
     `h` / `l`: previous / next tab.
-  - `1`–`6`: pages (Home, Week, Projects, Calendar, Work, Settings);
+  - `1`–`7`: pages (Home, Projects, Calendar, Week, Plan, Work, Settings);
     `d` / `x` / `w` / `m`: calendar views; `c`: create.
   - Arrow keys select blocks; then `Enter` opens, `Space` toggles done, and
     `Delete` removes.
