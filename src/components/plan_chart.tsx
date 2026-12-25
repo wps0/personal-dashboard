@@ -4,9 +4,23 @@
  * scale of time.
  */
 
-import {memo, useEffect, useRef, useState, type PointerEvent} from 'react';
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 import {setProjectDates} from '../actions';
-import {PLAN_HOUR_PX, PLAN_NAME_LINES, PLAN_NUMBER_MIN_PX} from '../config';
+import {
+  PLAN_HOUR_PX,
+  PLAN_NAME_LINES,
+  PLAN_NUMBER_MIN_PX,
+  PLAN_STRIP_MAX_PX,
+  PLAN_STRIP_MIN_PX,
+  PLAN_STRIP_PX,
+} from '../config';
 import {
   MONDAY,
   addDays,
@@ -23,6 +37,7 @@ import {useUi} from '../ui';
 import {DateField} from './date_field';
 import {PlanCard, type PlanHover} from './plan_card';
 import {AreaToggles, OVER_FILL, faint, quiet, wholeHours} from './plan_parts';
+import {ResizeHandle, usePaneSize} from './resize_handle';
 
 /** The projects' column; LEFT_WIDTH is its w-52 in pixels. */
 const LEFT = 'w-52 shrink-0 pr-4';
@@ -101,10 +116,12 @@ export function PlanChart({
   };
 
   const noted = weeks.some(w => w.note);
+  const strip = usePaneSize('plan-strip', PLAN_STRIP_PX);
   return (
     <div
       ref={frame}
       className="relative"
+      style={{'--strip': `${strip.size}px`} as CSSProperties}
       onPointerMove={onPointer}
       onPointerDown={onPointer}
       onPointerLeave={() => setHover(null)}
@@ -117,7 +134,7 @@ export function PlanChart({
         <div className="flex">
           <div className={`${LEFT} flex flex-col text-[12px] text-dim`}>
             <span className="mt-auto text-right leading-[18px]">Week of</span>
-            <AreaToggles className="h-15 content-end gap-x-3 gap-y-0.5" />
+            <AreaToggles className="h-(--strip) content-end gap-x-3 gap-y-0.5" />
             <span className="text-right leading-[18px]">Hours needed</span>
             {noted && <span className="h-[18px]" />}
           </div>
@@ -145,6 +162,21 @@ export function PlanChart({
             <Load weeks={weeks} open={open} numbered={numbered} />
             {noted && <Notes weeks={weeks} />}
           </div>
+        </div>
+        <div className="relative">
+          <span
+            aria-hidden
+            className="absolute inset-x-0 top-1 mx-auto h-1 w-10 rounded-full bg-dim/50"
+          />
+          <ResizeHandle
+            pane={strip}
+            sizes="before"
+            axis="y"
+            min={PLAN_STRIP_MIN_PX}
+            max={PLAN_STRIP_MAX_PX}
+            label="Resize the capacity chart"
+            className="h-3"
+          />
         </div>
       </div>
       {areas.map(a => (
@@ -317,7 +349,7 @@ function Load({
             })
           }
         >
-          <span className="relative block h-15 border-b border-dim">
+          <span className="relative block h-(--strip) border-b border-dim">
             <span
               className={`absolute bottom-0 flex flex-col-reverse overflow-hidden rounded-t-[3px] ${WEEK_GAP}`}
               style={{height: `${pct(w.need)}%`}}
@@ -354,7 +386,7 @@ function Load({
         </button>
       ))}
       {last !== undefined && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-15">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-(--strip)">
           <svg
             viewBox={`0 0 ${weeks.length} 100`}
             preserveAspectRatio="none"

@@ -87,7 +87,12 @@ interface Props {
   /** The sized pane's least size (px). */
   min: number;
   /** The least the other pane is left (px). */
-  keep: number;
+  keep?: number;
+  /**
+   * The most it can be (px). For a pane that takes no room from the other
+   * one, such as in a page that scrolls; `keep` doesn't count then.
+   */
+  max?: number;
   /** What it resizes, for screen readers and as a tooltip. */
   label: string;
   className?: string;
@@ -103,7 +108,8 @@ export function ResizeHandle({
   sizes,
   axis,
   min,
-  keep,
+  keep = 0,
+  max,
   label,
   className = '',
 }: Props) {
@@ -114,6 +120,7 @@ export function ResizeHandle({
   };
   /** The sized pane's size now, and the most it can take. */
   const limits = (handle: HTMLElement) => {
+    if (max !== undefined) return {now: pane.size, max};
     const before = handle.previousElementSibling;
     const after = handle.nextElementSibling;
     const [sized, other] =
