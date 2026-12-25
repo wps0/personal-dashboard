@@ -21,7 +21,12 @@ import {
   sessionById,
   timeOf,
 } from './model/sessions';
-import {lastSessions, sessionsByMonth, sessionsPerWeek} from './model/stats';
+import {
+  lastSessions,
+  sessionsAWeek,
+  sessionsByMonth,
+  sessionsPerWeek,
+} from './model/stats';
 import {href} from './router';
 import {ShapeMini, type GradeRange} from './session_shape';
 import {SessionSheet} from './session_sheet';
@@ -58,7 +63,7 @@ export function HistoryView({id}: {id?: string}) {
     );
   const weeks = sessionsPerWeek(data, today(), CLIMB_HISTORY_WEEKS);
   const most = Math.max(1, ...weeks.map(w => w.count));
-  const average = weeks.reduce((n, w) => n + w.count, 0) / weeks.length;
+  const {average, since} = sessionsAWeek(data, today(), CLIMB_HISTORY_WEEKS);
   const year = today().slice(0, 4);
   const system = systemOf(settingsOf(data));
   const open = wide
@@ -76,7 +81,10 @@ export function HistoryView({id}: {id?: string}) {
             {num(Math.round(average * 10) / 10)}
           </span>
           <span className="ml-1.5 flex-1 text-[13px] text-dim">
-            sessions a week, the last {CLIMB_HISTORY_WEEKS} weeks
+            sessions a week
+            {since
+              ? ` since ${shortDate(since).replace(/^\w+ /, '')}`
+              : `, the last ${CLIMB_HISTORY_WEEKS} weeks`}
           </span>
           <button
             type="button"
