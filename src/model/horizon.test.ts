@@ -2,6 +2,7 @@ import {create} from '@bufbuild/protobuf';
 import {describe, expect, it} from 'vitest';
 import * as pb from '../gen/dashboard/data_pb';
 import {
+  canWait,
   horizon,
   planSummary,
   planWeeks,
@@ -142,6 +143,29 @@ describe('the long-term plan', () => {
       item('lab', {estimateHours: 9, dueDate: '2026-10-22'}),
     ]);
     expect(horizon(d, TODAY, '2026-10-19', 2)[0].weeks).toEqual([3, 0]);
+  });
+
+  it('gives a project no hours before its start date', () => {
+    const lab = item('lab', {estimateHours: 9, dueDate: '2026-10-29'});
+    const from = (startDate: string) =>
+      rowOf(withItems([lab], [], {startDate})).weeks;
+    expect(from('2026-10-14')).toEqual([0, 3, 3, 3]);
+    // Started long ago, it's still this week on.
+    expect(from('2026-09-01')).toEqual([2.25, 2.25, 2.25, 2.25]);
+    // Due before it starts: in the week it's due.
+    expect(from('2026-11-20')).toEqual([0, 0, 0, 9]);
+  });
+
+  it('says what a full week can do without, and by how much', () => {
+    const thesis = item('thesis', {estimateHours: 40, dueDate: '2026-12-11'});
+    const d = withItems([thesis], [alloc('thesis', '2026-10-08', 1)]);
+    // Ten weeks of 4h; the hour planned this week stays.
+    expect(canWait(d, TODAY, WEEK)).toEqual([
+      {project: d.projects[0], saved: 3},
+    ]);
+    // Not with something due soon.
+    d.items.push(item('outline', {estimateHours: 2, dueDate: '2026-10-20'}));
+    expect(canWait(d, TODAY, WEEK)).toEqual([]);
   });
 
   it('leaves out archived projects and those with nothing left to do', () => {

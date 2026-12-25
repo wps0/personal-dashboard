@@ -3,7 +3,7 @@
  * coming weeks, and how they compare with the hours you usually spend.
  */
 
-import {PLAN_PACE_WEEKS} from '../config';
+import {PLAN_PACE_WEEKS, PLAN_WAIT_DAYS} from '../config';
 import {
   MONDAY,
   addDays,
@@ -34,6 +34,9 @@ export interface PlanRow {
   undated: number;
 }
 
+const earlier = (a: ISODate, b: ISODate) => (a < b ? a : b);
+const later = (a: ISODate, b: ISODate) => (a > b ? a : b);
+
 /** The Mondays of `n` weeks from `from`. */
 function mondays(from: ISODate, n: number): ISODate[] {
   return Array.from({length: n}, (_, i) => addDays(from, i * 7));
@@ -57,12 +60,13 @@ export function spread(given: readonly number[], hours: number): number[] {
 
 /**
  * A task's hours by week. Sessions count in their week, done ones with the
- * hours they took; what's left goes evenly to the weeks from `today`'s to
- * `end`'s (all of it to this week once `end` has passed).
+ * hours they took; what's left goes evenly to the weeks from `start`'s (at
+ * the earliest `today`'s) to `end`'s, or all of it to the last one.
  */
 function weeksOf(
   item: Item,
   sessions: readonly Allocation[],
+  start: ISODate,
   end: ISODate | undefined,
   today: ISODate,
 ): {weeks: Map<ISODate, number>; left: number; undated: number} {
@@ -87,11 +91,9 @@ function weeksOf(
   );
   const left = planned + rest;
   if (!rest || !end) return {weeks, left, undated: rest};
-  const last = startOfWeek(end, MONDAY);
-  const open = mondays(
-    thisWeek,
-    Math.max(0, daysBetween(thisWeek, last) / 7) + 1,
-  );
+  const last = later(thisWeek, startOfWeek(end, MONDAY));
+  const first = earlier(last, later(thisWeek, startOfWeek(start, MONDAY)));
+  const open = mondays(first, daysBetween(first, last) / 7 + 1);
   spread(
     open.map(w => weeks.get(w) ?? 0),
     rest,
@@ -120,13 +122,14 @@ export function horizon(
       .filter(i => i.dueDate)
       .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
     const end = project.dueDate ?? due.at(-1)?.dueDate;
+    const start = startOf(project, today);
     const weeks = new Array<number>(n).fill(0);
     let spent = 0;
     let left = 0;
     let undated = 0;
     for (const item of items) {
       const own = sessions.get(item.id) ?? [];
-      const needs = weeksOf(item, own, item.dueDate ?? end, today);
+      const needs = weeksOf(item, own, start, item.dueDate ?? end, today);
       spent += actualHours(own);
       left += needs.left;
       undated += needs.undated;
@@ -135,7 +138,7 @@ export function horizon(
     return [
       {
         project,
-        start: startOf(project, today),
+        start,
         end,
         spent,
         left,
@@ -148,11 +151,36 @@ export function horizon(
   });
 }
 
+/** Its start date, else the day it was created. */
 function startOf(project: Project, today: ISODate): ISODate {
+  if (project.startDate) return project.startDate;
   const made = new Date(project.createdAt);
   if (isNaN(made.getTime())) return today;
   const day = toISODate(made);
   return day < today ? day : today;
+}
+
+/**
+ * What a too full week can do without: the projects with nothing due soon
+ * after it, and the hours it gains if they start the week after.
+ */
+export function canWait(
+  data: Pick<AppData, 'projects' | 'items' | 'allocations'>,
+  today: ISODate,
+  week: ISODate,
+): {project: Project; saved: number}[] {
+  const soon = addDays(week, PLAN_WAIT_DAYS);
+  return horizon(data, today, week, 1)
+    .filter(
+      r => r.end && r.end > soon && !(r.due[0] && r.due[0].dueDate! <= soon),
+    )
+    .map(({project, weeks}) => {
+      const waiting = {...project, startDate: addDays(week, 7)};
+      const [row] = horizon({...data, projects: [waiting]}, today, week, 1);
+      return {project, saved: weeks[0] - row.weeks[0]};
+    })
+    .filter(w => w.saved >= 0.5)
+    .sort((a, b) => b.saved - a.saved);
 }
 
 /**

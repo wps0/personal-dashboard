@@ -80,6 +80,9 @@ message Project {
   optional string import_group_id = 13;
   // The "No group" items are folded away in the project's item list.
   bool ungrouped_collapsed = 14;
+  // The day work on it starts; the long-term plan gives it no hours before.
+  // Unset: the day it was created.
+  optional string start_date = 15;
 }
 
 enum ProgressMode {

@@ -27,6 +27,7 @@ const FIELDS: Record<string, string> = {
   status: 'status',
   kind: 'kind',
   dueDate: 'due date',
+  startDate: 'start date',
   heldOn: 'held on',
   estimateHours: 'estimate',
   plannedHours: 'planned hours',

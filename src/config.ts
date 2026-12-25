@@ -36,6 +36,10 @@ export const PLAN_PHONE_WEEKS = 22;
 export const PLAN_STEP_WEEKS = 4;
 /** An hour a week in a project's row, in pixels. */
 export const PLAN_HOUR_PX = 6;
+/** What can wait: projects with nothing due in this many days after the week. */
+export const PLAN_WAIT_DAYS = 35;
+/** How many of them a week that's too full offers. */
+export const PLAN_WAIT_ROWS = 3;
 /** Lines a project's task names may take; those with no room show on hover. */
 export const PLAN_NAME_LINES = 3;
 

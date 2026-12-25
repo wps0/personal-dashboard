@@ -31,6 +31,7 @@ Area            e.g. University, Work, Personal, Side projects
      ├─ log[]         timestamped progress entries ("2026-10-10: finished part 2")
      ├─ progressMode  'checklist' | 'hours' | 'manual'
      ├─ groups[]      { id, name, collapsed }   folders for its items, e.g. "Classes", in display order
+     ├─ startDate?, dueDate?
      ├─ importGroupId?  the group USOS classes and curricula were last imported into
      ├─ ungroupedCollapsed  "No group" is folded
      └─ Item          class | assignment | exam | task   (class: a lecture, lab, tutorial or seminar)
@@ -722,18 +723,25 @@ count in the day's, week's and month's totals like a time slot of that length, b
 ### 3.11 Long-term plan (`#/plan`)
 
 The coming months: what each week needs against what you usually do, and when
-each project is due. Read-only.
+each project is due.
 
 - **Rows.** A row per project with something left to do, by area. The bar's
   height is the hours a week it needs, on one scale for all rows; under it are
   its open tasks with a due date (exams as diamonds), which open the task.
   Beside the name: the hours left, the weeks it is behind an even pace from
-  its creation to its end, and the tasks with no estimate.
+  its start to its end, and the tasks with no estimate.
+- **Dates.** Drag either end of a bar to move the project's start (from Monday
+  to Monday) or its due date (by days); the weeks and the headline follow as
+  you drag, and Undo puts it back. The arrow keys do the same (Shift: the due
+  date by a week). A project has no hours before its `startDate`; without one
+  it starts the day it was created. The start date is also in the project's
+  Details.
 - **A week's hours.** Sessions count in their week, done ones with the hours
-  they took. The rest of a task's estimate goes to the weeks from this one to
-  its due date (else the project's), so that they are as even as they can be
-  with the sessions already there. Overdue work falls in this week. A task
-  with neither date is in no week; the row says how many hours that is.
+  they took. The rest of a task's estimate goes to the weeks from this one (or
+  the project's start) to its due date (else the project's), so that they are
+  as even as they can be with the sessions already there. Overdue work falls
+  in this week. A task with neither date is in no week; the row says how many
+  hours that is, and takes a date.
 - **Capacity** is the hours a week you usually spend: the average of the last
   8 full weeks, or since your first session. Not the free time of 3.2, which
   is every hour not reserved. With nothing checked off yet there is none.
@@ -743,7 +751,9 @@ each project is due. Read-only.
 - **Areas** can be left out of the hours, and of the capacity (kept on this
   device); their rows are dimmed.
 - **A week** (`#/plan/<monday>`) opens in a panel: what's due, the hours by
-  project, and a link to the Week page.
+  project, and a link to the Week page. If it's over capacity, also what can
+  wait: up to 3 projects with nothing due within 5 weeks after it, and the
+  hours the week gains if they start a week later. One click does that.
 - Quarter, Semester (at first) or Year; the arrows and `j` / `k` move by four
   weeks, never before this one.
 - **Phone**: the weeks as a list, each with its hours, capacity and what's
