@@ -188,6 +188,46 @@ describe('numbers over a period', () => {
     ]);
   });
 
+  it("count a V grade's + with it, so the columns reach further down", () => {
+    const [v, placeId] = addPlace(emptyData(), 'V');
+    const at = timestampFromDate(new Date('2026-11-02T18:00'));
+    const climbs: [string, number][] = [
+      ['V2', 1],
+      ['V3+', 1],
+      ['V4', 1],
+      ['V4+', 4],
+      ['V5', 3],
+      ['V5+', 5],
+      ['V6', 6],
+    ];
+    v.sessions.push(
+      create(pb.SessionSchema, {
+        id: 'v',
+        placeId,
+        start: at,
+        end: at,
+        climbs: climbs.map(([grade, tries], i) =>
+          create(pb.ClimbSchema, {
+            id: `v${i}`,
+            at,
+            grade: gradeOf(GradeSystem.V, grade),
+            tries,
+          }),
+        ),
+      }),
+    );
+    const cols = columnsOf(v, nov, ALL, GradeSystem.V);
+    expect(cols.groups).toEqual(['V2', 'V3', 'V4', 'V5', 'V6']);
+    expect(cols.columns[1].counts).toEqual([1, 1, 2, 2, 1]);
+    expect(triesByGrade(v, nov, null, ALL, GradeSystem.V)).toEqual([
+      {label: 'V6', now: 6, past: null},
+      {label: 'V5', now: 4, past: null},
+      {label: 'V4', now: 2.5, past: null},
+      {label: 'V3', now: 1, past: null},
+      {label: 'V2', now: 1, past: null},
+    ]);
+  });
+
   it('stack climbs per week by grade group, and follow the grades week by week', () => {
     const cols = columnsOf(data, nov, GYM_A, FONT);
     expect(cols.groups).toHaveLength(6);

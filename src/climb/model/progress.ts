@@ -8,7 +8,7 @@ import {timestampMs} from '@bufbuild/protobuf/wkt';
 import {CLIMB_COLUMN_GROUPS, CLIMB_MAX_WEEKS, CLIMB_TOP_N} from '../../config';
 import type {Climb, ClimbData, GradeSystem, Session} from './data';
 import {addDays, daysBetween, isoDate, monthName, shortDate} from './dates';
-import {scale} from './grades';
+import {levelOf, scale} from './grades';
 import {rank} from './sessions';
 import {dayOf} from './sessions';
 import {gradeRows, type GradeRow} from './stats';
@@ -201,8 +201,9 @@ export function byGrade(
 }
 
 /**
- * Average tries to top, by grade, in the period and the comparison; past is
- * null for a grade not climbed then. Grades with no climbs now are left out.
+ * Average tries to top, by grade (V4+ under V4), in the period and the
+ * comparison; past is null for a grade not climbed then. Grades with no
+ * climbs now are left out.
  */
 export function triesByGrade(
   data: ClimbData,
@@ -211,27 +212,28 @@ export function triesByGrade(
   filter: Filter,
   system: GradeSystem,
 ): GradeRow[] {
-  const avgByRank = (climbs: readonly Climb[]) => {
-    const sum = new Map<number, [number, number]>();
+  const grades = scale(system);
+  const average = (climbs: readonly Climb[]) => {
+    const sum = new Map<string, [number, number]>();
     for (const c of climbs) {
       const r = rank(c, system);
       if (r < 0) continue;
-      const [t, n] = sum.get(r) ?? [0, 0];
-      sum.set(r, [t + Math.max(1, c.tries), n + 1]);
+      const level = levelOf(grades[r], system);
+      const [t, n] = sum.get(level) ?? [0, 0];
+      sum.set(level, [t + Math.max(1, c.tries), n + 1]);
     }
-    return new Map([...sum].map(([r, [t, n]]) => [r, t / n]));
+    return new Map([...sum].map(([level, [t, n]]) => [level, t / n]));
   };
-  const now = avgByRank(climbsOfSessions(sessionsIn(data, period, filter)));
+  const now = average(climbsOfSessions(sessionsIn(data, period, filter)));
   const past = compared
-    ? avgByRank(climbsOfSessions(sessionsIn(data, compared, filter)))
+    ? average(climbsOfSessions(sessionsIn(data, compared, filter)))
     : null;
-  const grades = scale(system);
   return [...now.keys()]
-    .sort((a, b) => b - a)
-    .map(r => ({
-      label: grades[r],
-      now: Math.round(now.get(r)! * 10) / 10,
-      past: past?.has(r) ? Math.round(past.get(r)! * 10) / 10 : null,
+    .sort((a, b) => grades.indexOf(b) - grades.indexOf(a))
+    .map(label => ({
+      label,
+      now: Math.round(now.get(label)! * 10) / 10,
+      past: past?.has(label) ? Math.round(past.get(label)! * 10) / 10 : null,
     }));
 }
 
@@ -281,9 +283,10 @@ export interface Columns {
 }
 
 /**
- * Climbs per bucket, stacked by grade, up to the hardest climbed: the
- * CLIMB_COLUMN_GROUPS grades below it at most, the easiest group also
- * taking everything easier ("≤"); with fewer, from the easiest climbed.
+ * Climbs per bucket, stacked by grade (V4+ under V4), up to the hardest
+ * climbed: the CLIMB_COLUMN_GROUPS grades below it at most, the easiest
+ * group also taking everything easier ("≤"); with fewer, from the easiest
+ * climbed.
  */
 export function columnsOf(
   data: ClimbData,
@@ -291,9 +294,13 @@ export function columnsOf(
   filter: Filter,
   system: GradeSystem,
 ): Columns {
-  const grades = scale(system);
+  const grades = [...new Set(scale(system).map(g => levelOf(g, system)))];
+  const levels = (climbs: readonly Climb[]) =>
+    ranks(climbs, system).map(r =>
+      grades.indexOf(levelOf(scale(system)[r], system)),
+    );
   const sessions = sessionsIn(data, period, filter);
-  const all = ranks(climbsOfSessions(sessions), system);
+  const all = levels(climbsOfSessions(sessions));
   // No climbs: the easiest grades, empty.
   const first = all.length ? Math.min(...all) : 0;
   const hi = all.length ? Math.max(...all) : CLIMB_COLUMN_GROUPS - 1;
@@ -305,7 +312,7 @@ export function columnsOf(
   const columns = bucketsOf(period).map(b => {
     const counts = new Array<number>(n).fill(0);
     const inside = sessions.filter(s => dayOf(s) >= b.from && dayOf(s) <= b.to);
-    for (const r of ranks(climbsOfSessions(inside), system))
+    for (const r of levels(climbsOfSessions(inside)))
       counts[Math.max(0, Math.min(n - 1, r - lo))]++;
     return {label: b.label, counts};
   });

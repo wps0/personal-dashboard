@@ -84,6 +84,14 @@ export function scale(system: GradeSystem): readonly string[] {
   return SCALES[system].labels;
 }
 
+/**
+ * The grade a chart counts `label` under: a V grade's "+" goes with it (V4+
+ * under V4). Font's "+" grades are grades of their own.
+ */
+export function levelOf(label: string, system: GradeSystem): string {
+  return system === 'v' && label.endsWith('+') ? label.slice(0, -1) : label;
+}
+
 /** A grade as stored, from its scale and label ("6B+"). */
 export function gradeOf(system: GradeSystem, label: string): Grade {
   const value = SCALES[system].numbers.get(label) ?? 0;
