@@ -52,6 +52,29 @@ describe('merge3', () => {
     });
   });
 
+  it('merges a pick placed on one side with its hours changed on the other', () => {
+    const b = edit(base(), d => {
+      Object.assign(d.allocations[0], {
+        date: '2026-10-18',
+        start: undefined,
+        done: false,
+        forWeek: true,
+      });
+    });
+    const local = edit(b, d => {
+      d.allocations[0].date = '2026-10-14';
+      d.allocations[0].forWeek = undefined;
+    });
+    const remote = edit(b, d => (d.allocations[0].plannedHours = 5));
+    const {data, conflicts} = mergeData(b, local, remote);
+    expect(conflicts).toEqual([]);
+    expect(data.allocations[0]).toMatchObject({
+      date: '2026-10-14',
+      plannedHours: 5,
+    });
+    expect(data.allocations[0].forWeek).toBeUndefined();
+  });
+
   it('keeps this device’s value when both changed the same field', () => {
     const b = base();
     const id = b.items[0].id;

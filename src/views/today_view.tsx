@@ -22,7 +22,13 @@ import {WorkCard} from '../components/work_card';
 import {TODAY_TO_PLAN_ROWS} from '../config';
 import {eventStyle} from '../event_colors';
 import {useGoogleEvents} from '../google/use_google_events';
-import {useCapacities, useLookups, useToday, useWeekStart} from '../hooks';
+import {
+  useCapacities,
+  useDaySessions,
+  useLookups,
+  useToday,
+  useWeekStart,
+} from '../hooks';
 import {useNavTarget} from '../keyboard';
 import {dayAgenda, nowPosition, type AgendaEntry} from '../model/agenda';
 import {plannedOnDay} from '../model/capacity';
@@ -81,6 +87,7 @@ export function TodayView({date}: {date?: ISODate}) {
   const hidden = useUi(s => s.hidden);
   const allEvents = useStore(s => s.data.events);
   const allAllocations = useStore(s => s.data.allocations);
+  const daySessions = useDaySessions();
   const items = useStore(s => s.data.items);
   const projects = useStore(s => s.data.projects);
   const days = useMemo(() => [day], [day]);
@@ -91,12 +98,12 @@ export function TodayView({date}: {date?: ISODate}) {
   // As on the calendar: without the layers hidden in its sidebar.
   const allocations = useMemo(
     () =>
-      allAllocations.filter(a => {
+      daySessions.filter(a => {
         const item = lookups.item(a.itemId);
         const area = item && lookups.project(item.projectId)?.areaId;
         return !area || !hidden.includes(area);
       }),
-    [allAllocations, hidden, lookups],
+    [daySessions, hidden, lookups],
   );
   const agenda = useMemo(
     () =>
@@ -123,7 +130,7 @@ export function TodayView({date}: {date?: ISODate}) {
   );
   const backlog = useMemo(() => backlogItems(plan, today), [plan, today]);
   const planned = plannedOnDay(
-    allAllocations.filter(a => a.date === day),
+    daySessions.filter(a => a.date === day),
     capacity,
   );
 
@@ -132,8 +139,8 @@ export function TodayView({date}: {date?: ISODate}) {
     return Array.from({length: 7}, (_, i) => addDays(first, i));
   }, [day, weekStart]);
   const busy = useMemo(
-    () => new Set(allAllocations.map(a => a.date)),
-    [allAllocations],
+    () => new Set(daySessions.map(a => a.date)),
+    [daySessions],
   );
   useNavTarget({
     next: () => go(addDays(day, 1), today),

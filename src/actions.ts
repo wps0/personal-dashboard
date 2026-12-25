@@ -15,6 +15,7 @@ import {
 import * as pb from './gen/dashboard/data_pb';
 import {fmtDuration, fmtWorkSpan} from './format';
 import {addDays, formatMedium, shortDate, todayISO} from './model/dates';
+import {isPick, lastDay} from './model/picks';
 import {
   changeEvent,
   deleteEvent as deleteFromEvents,
@@ -67,6 +68,42 @@ export function planSession(
   withUndo(message, () => s().addAllocation(itemId, date, hours, start), {
     quiet,
   });
+}
+
+/** Picks a task for the week starting on `monday`; its day comes later. */
+export function pickForWeek(item: Item, monday: ISODate, hours: number) {
+  withUndo(
+    `Picked “${item.title}” for the week of ${shortDate(monday)}`,
+    () => s().addPick(item.id, monday, hours),
+    {quiet: true},
+  );
+}
+
+/** Gives `hours` of a pick a day (and a time); the rest stays picked. */
+export function placePick(
+  pick: Allocation,
+  date: ISODate,
+  hours: number,
+  {
+    message = 'Planned',
+    quiet = true,
+    start,
+  }: {message?: string; quiet?: boolean; start?: string} = {},
+) {
+  withUndo(message, () => s().placePick(pick.id, date, hours, start), {quiet});
+}
+
+/** Takes a session's day away: it's picked for the week again. */
+export function backToWeek(alloc: Allocation, monday: ISODate) {
+  if (isPick(alloc) && alloc.date === lastDay(monday)) return;
+  withUndo(
+    'Back to no day yet',
+    () => {
+      s().deleteAllocation(alloc.id);
+      s().addPick(alloc.itemId, monday, alloc.plannedHours);
+    },
+    {quiet: true},
+  );
 }
 
 /** Plans a task's suggested sessions (untimed), in one undoable step. */

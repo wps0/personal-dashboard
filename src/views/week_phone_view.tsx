@@ -6,12 +6,12 @@ import {
   Plus,
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
-import {updateSession} from '../actions';
+import {backToWeek, updateSession} from '../actions';
 import {BufferedTextarea} from '../components/buffered';
 import {MiniMonth} from '../components/mini_month';
 import {CapacityLine, LIST, SectionTitle} from '../components/phone/parts';
 import {DayPlanSheet, SessionSheet} from '../components/phone/plan_sheet';
-import {SessionRow, ToPlanRow} from '../components/phone/rows';
+import {PickRow, SessionRow, ToPlanRow} from '../components/phone/rows';
 import {
   Popover,
   PopoverContent,
@@ -33,9 +33,10 @@ import {
   shortDate,
   startOfWeek,
 } from '../model/dates';
-import {backlogItems, missedAllocations} from '../model/selectors';
+import {isPick, onDays, picksFor, weekOf} from '../model/picks';
+import {missedAllocations, plannedHours} from '../model/selectors';
 import type {Allocation, ISODate} from '../model/types';
-import {weekNeeds, type WeekNeeds} from '../model/week_needs';
+import {weekNeeds, type WeekNeeds, type WeekTask} from '../model/week_needs';
 import {navigate} from '../router';
 import {useStore} from '../store';
 
@@ -82,13 +83,17 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
     () => weekNeeds(plan, today, start),
     [plan, today, start],
   );
-  const backlog = useMemo(() => backlogItems(plan, today), [plan, today]);
+  const {needed, others} = useMemo(() => toPlan(needs), [needs]);
+  const picks = useMemo(
+    () => picksFor(allocations, start),
+    [allocations, start],
+  );
   const byDay = useMemo(
     () =>
       new Map(
         days.map(d => [
           d,
-          allocations
+          onDays(allocations)
             .filter(a => a.date === d)
             .sort((a, b) => (a.start ?? '99').localeCompare(b.start ?? '99')),
         ]),
@@ -144,7 +149,7 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
           {(
             [
               ['week', start === thisWeek ? 'This week' : 'Week'],
-              ['plan', `To plan · ${backlog.length}`],
+              ['plan', `To plan · ${needed.length + others.length}`],
               ['notes', 'Month notes'],
             ] as const
           ).map(([t, label]) => (
@@ -163,8 +168,10 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
 
       {tab === 'plan' && (
         <ToPlan
-          needs={needs}
-          backlog={backlog}
+          need={needs.need}
+          needed={needed}
+          others={others}
+          week={addDays(start, 6) >= today ? start : undefined}
           lookups={lookups}
           today={today}
         />
@@ -181,6 +188,18 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
             </button>
           )}
           <Missed missed={missed} lookups={lookups} today={today} />
+          {picks.length > 0 && addDays(start, 6) >= today && (
+            <section aria-label="No day yet">
+              <SectionTitle>
+                No day yet · {fmtDuration(plannedHours(picks))}
+              </SectionTitle>
+              <ul className={LIST}>
+                {picks.map(a => (
+                  <PickRow key={a.id} pick={a} lookups={lookups} />
+                ))}
+              </ul>
+            </section>
+          )}
           {days.map(d => (
             <Day
               key={d}
@@ -328,6 +347,9 @@ function MissedRow({
   const item = lookups.item(alloc.itemId);
   const [sheet, setSheet] = useState(false);
   if (!item) return null;
+  // Picked for a week that's over: it moves to this one, still without a day.
+  const pick = isPick(alloc);
+  const week = weekOf(today);
   const to = (d: ISODate, word: string) => () =>
     updateSession(alloc.id, {date: d}, `Moved “${item.title}” to ${word}`);
   const chip =
@@ -337,16 +359,27 @@ function MissedRow({
       <div className="min-w-0 flex-1">
         <div className="truncate text-strong">{item.title}</div>
         <div className="truncate text-[13px] text-dim">
-          was {dayName(alloc.date)} {shortDate(alloc.date)} ·{' '}
-          {fmtDuration(alloc.plannedHours)}
+          was{' '}
+          {pick
+            ? `for the week of ${shortDate(weekOf(alloc.date))}`
+            : `${dayName(alloc.date)} ${shortDate(alloc.date)}`}{' '}
+          · {fmtDuration(alloc.plannedHours)}
         </div>
       </div>
-      <button className={chip} onClick={to(today, 'today')}>
-        Today
-      </button>
-      <button className={chip} onClick={to(addDays(today, 1), 'tomorrow')}>
-        Tomorrow
-      </button>
+      {pick ? (
+        <button className={chip} onClick={() => backToWeek(alloc, week)}>
+          This week
+        </button>
+      ) : (
+        <>
+          <button className={chip} onClick={to(today, 'today')}>
+            Today
+          </button>
+          <button className={chip} onClick={to(addDays(today, 1), 'tomorrow')}>
+            Tomorrow
+          </button>
+        </>
+      )}
       <button
         className="flex h-11 w-10 shrink-0 items-center justify-center text-dim"
         aria-label={`Another day, or remove “${item.title}”`}
@@ -365,23 +398,35 @@ function MissedRow({
   );
 }
 
+/** What the week needs with time left to plan or place, and the rest. */
+function toPlan({projects, others}: WeekNeeds) {
+  return {
+    needed: projects
+      .flatMap(p => p.tasks)
+      .filter(t => t.ask > 0 || t.picks.length > 0 || t.left),
+    others,
+  };
+}
+
 function ToPlan({
-  needs,
-  backlog,
+  need,
+  needed,
+  others,
+  week,
   lookups,
   today,
 }: {
-  needs: WeekNeeds;
-  backlog: ReturnType<typeof backlogItems>;
+  need: number;
+  needed: WeekTask[];
+  others: WeekNeeds['others'];
+  /** The Monday of the week shown, unless it's over. */
+  week?: ISODate;
   lookups: Lookups;
   today: ISODate;
 }) {
   const areas = useStore(s => s.data.areas);
   const [area, setArea] = useState<string | null>(null);
   const [rows, setRows] = useState(BACKLOG_ROWS);
-  const needed = needs.projects.flatMap(p => p.tasks).filter(t => t.ask > 0);
-  const asked = new Set(needed.map(t => t.item.id));
-  const others = backlog.filter(b => !asked.has(b.item.id));
   const visible = area
     ? others.filter(b => lookups.project(b.item.projectId)?.areaId === area)
     : others;
@@ -389,17 +434,23 @@ function ToPlan({
     <>
       {needed.length > 0 && (
         <>
-          <SectionTitle>The week needs {Math.round(needs.need)}h</SectionTitle>
+          <SectionTitle>The week needs {Math.round(need)}h</SectionTitle>
           <ul className={LIST}>
-            {needed.map(t => (
-              <ToPlanRow
-                key={t.item.id}
-                item={t.item}
-                ask={t.ask}
-                lookups={lookups}
-                today={today}
-              />
-            ))}
+            {needed.map(t =>
+              t.picks.length > 0 && !t.ask ? (
+                <PickRow key={t.item.id} pick={t.picks[0]} lookups={lookups} />
+              ) : (
+                <ToPlanRow
+                  key={t.item.id}
+                  item={t.item}
+                  remaining={t.left}
+                  week={week}
+                  ask={t.ask}
+                  lookups={lookups}
+                  today={today}
+                />
+              ),
+            )}
           </ul>
           <SectionTitle>Other tasks</SectionTitle>
         </>
@@ -438,6 +489,7 @@ function ToPlan({
               key={b.item.id}
               item={b.item}
               remaining={b.remaining}
+              week={week}
               lookups={lookups}
               today={today}
             />
