@@ -54,7 +54,7 @@ export function piecesOf(times: EventTimes): DayPiece[] {
 }
 
 /** The days an event is drawn on. */
-export function datesOf(event: CalendarEvent): ISODate[] {
+export function datesOf(event: EventTimes & {allDay?: boolean}): ISODate[] {
   return event.allDay ? [event.date] : piecesOf(event).map(p => p.date);
 }
 
