@@ -192,7 +192,7 @@ export function ResizeHandle({
       className={`group relative shrink-0 touch-none outline-none ${axis === 'x' ? 'cursor-col-resize' : 'cursor-row-resize'} ${className}`}
     >
       <div
-        className={`absolute rounded-full transition-colors duration-150 group-hover:bg-accent/40 group-focus-visible:bg-accent/60 ${dragging ? 'bg-accent/60' : ''} ${axis === 'x' ? 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2'}`}
+        className={`absolute rounded-full transition-colors group-hover:bg-accent/40 group-focus-visible:bg-accent/60 ${dragging ? 'bg-accent/60' : ''} ${axis === 'x' ? 'inset-y-0 left-1/2 w-0.5 -translate-x-1/2' : 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2'}`}
       />
     </div>
   );

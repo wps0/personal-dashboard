@@ -87,14 +87,14 @@ export function MiniMonth(props: Props) {
           return (
             <div
               key={d}
-              className={`flex justify-center py-px transition-colors duration-150 ${tinted ? 'bg-accent/12' : ''}`}
+              className={`flex justify-center py-px transition-colors ${tinted ? 'bg-accent/12' : ''}`}
             >
               <button
                 onClick={() => onSelect(d)}
                 onMouseEnter={() =>
                   weekHover && setHoverWeek(startOfWeek(d, weekStart))
                 }
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] tabular-nums transition-[background-color,transform] duration-150 active:scale-90 ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] tabular-nums transition-[background-color,transform] active:scale-90 ${
                   isToday
                     ? 'bg-accent font-semibold text-on-accent'
                     : isSelected

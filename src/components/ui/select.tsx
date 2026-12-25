@@ -58,7 +58,7 @@ function SelectImpl<T extends string | number>({
             setOpen(true);
           }
         }}
-        className={`inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-left transition-colors duration-150 ${
+        className={`inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-left transition-colors ${
           variant === 'field'
             ? 'border border-line bg-raised hover:border-dim/50'
             : 'hover:bg-raised'
@@ -75,7 +75,7 @@ function SelectImpl<T extends string | number>({
         </span>
         <ChevronDown
           size={14}
-          className={`shrink-0 text-dim transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`shrink-0 text-dim transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </PopoverTrigger>
       {open && (

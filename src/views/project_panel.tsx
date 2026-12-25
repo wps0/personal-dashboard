@@ -150,7 +150,7 @@ export function ProjectPanel({
           {(['items', 'description', 'log', 'details'] as const).map(t => (
             <button
               key={t}
-              className={`rounded px-2 py-0.5 text-[13px] transition-colors duration-150 ${tab === t ? 'bg-raised font-medium text-strong' : 'text-dim hover:text-fg'}`}
+              className={`rounded px-2 py-0.5 text-[13px] transition-colors ${tab === t ? 'bg-raised font-medium text-strong' : 'text-dim hover:text-fg'}`}
               onClick={() => setTab(t)}
             >
               {t === 'log' ? `Log (${project.log.length})` : TAB_NAME[t]}
@@ -796,7 +796,7 @@ function GroupHeader({
           >
             <ChevronRight
               size={14}
-              className={`transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+              className={`transition-transform ${open ? 'rotate-90' : ''}`}
             />
           </button>
           {group ? (
@@ -1364,7 +1364,7 @@ function DescriptionBlock({project, editing, setEditing}: DescriptionProps) {
         >
           <ChevronRight
             size={14}
-            className={`shrink-0 text-dim transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+            className={`shrink-0 text-dim transition-transform ${open ? 'rotate-90' : ''}`}
           />
           <span className="label">Description</span>
           {!open && (

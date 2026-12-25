@@ -387,7 +387,7 @@ const PlannedRow = memo(function PlannedRow({
           ? 'Drag onto the calendar to move it'
           : 'Drag onto the calendar to give it a time'
       }
-      className={`flex animate-fade-in cursor-grab items-center gap-1.5 rounded-md border-l-2 bg-raised py-0.5 pr-1.5 pl-1.5 transition-colors duration-150 hover:bg-line/60 ${isDragging ? 'opacity-40' : ''}`}
+      className={`flex animate-fade-in cursor-grab items-center gap-1.5 rounded-md border-l-2 bg-raised py-0.5 pr-1.5 pl-1.5 transition-colors hover:bg-line/60 ${isDragging ? 'opacity-40' : ''}`}
       style={{borderLeftColor: lookups.color(item)}}
     >
       <input
@@ -401,7 +401,7 @@ const PlannedRow = memo(function PlannedRow({
         onClick={() => openItem(item.id)}
       >
         <div
-          className={`line-clamp-2 transition-colors duration-200 ${alloc.done ? 'text-dim' : ''}`}
+          className={`line-clamp-2 transition-colors ${alloc.done ? 'text-dim' : ''}`}
         >
           {isItemDone(item) && <span className="text-ok">✓ </span>}
           <span className={`strike ${alloc.done ? 'is-struck' : ''}`}>
@@ -458,7 +458,7 @@ function Projects() {
           <li key={p.id}>
             <a
               href={href({name: 'projects', id: p.id})}
-              className="flex items-center gap-2 rounded-md px-1 py-1 transition-colors duration-150 hover:bg-raised"
+              className="flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-raised"
             >
               <ProgressRing
                 percent={s.percent}

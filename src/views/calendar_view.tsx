@@ -222,7 +222,7 @@ export function CalendarView({
   // Wide: the sidebar's width slides between 248px and 0, its content with it.
   // Narrow: it slides over the calendar from the left. Closed, it's inert.
   const slide =
-    'duration-200 ease-[var(--ease-out-soft)] motion-reduce:transition-none';
+    'duration-120 ease-[var(--ease-out-soft)] motion-reduce:transition-none';
   return (
     <div className="flex h-full flex-col">
       {/* Full width, ☰ first at the left, as in Google Calendar. */}

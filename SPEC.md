@@ -582,8 +582,10 @@ spread of untimed sessions, nothing added until you say so:
 - Every interactive element has hover and press states, and buttons press in
   slightly.
 - Popovers and menus grow from their trigger and shrink away; dialogs rise in.
-- Pages fade in, and changing period (week, day, month, mini month) slides in
-  from the direction you moved.
+- Motion is over in at most 140 ms (progress rings: 250) and never holds a
+  click back. Pages change with none.
+- Changing period (week, day, month, mini month) slides in from the
+  direction you moved.
 - Blocks settle in when created or dropped, slide to their new position, lift
   while dragged, and drop targets light up. Done items get a strike-through
   that draws across, and checkboxes pop.

@@ -468,7 +468,7 @@ const AllocationContent = memo(function AllocationContent(props: {
           title="Open task details"
         >
           <div
-            className={`line-clamp-2 transition-colors duration-200 ${alloc.done ? 'text-dim' : ''}`}
+            className={`line-clamp-2 transition-colors ${alloc.done ? 'text-dim' : ''}`}
           >
             {itemDone && <span className="text-ok">✓ </span>}
             {alloc.start && (
@@ -711,7 +711,7 @@ function Tab({
   return (
     <button
       onClick={onClick}
-      className={`rounded px-2 py-0.5 text-[13px] transition-colors duration-150 ${active ? 'bg-raised font-medium text-strong' : 'text-dim hover:text-fg'}`}
+      className={`rounded px-2 py-0.5 text-[13px] transition-colors ${active ? 'bg-raised font-medium text-strong' : 'text-dim hover:text-fg'}`}
     >
       {children}
     </button>
@@ -742,7 +742,7 @@ const BacklogItem = memo(function BacklogItem({
       data-block
       onKeyDown={blockKeys({open: () => openItem(item.id)})}
       onClick={() => openItem(item.id)}
-      className={`flex cursor-grab touch-manipulation items-center gap-1.5 rounded-md border-l-2 px-1.5 py-0.5 transition-[background-color,transform] duration-150 hover:bg-raised active:scale-[0.985] active:cursor-grabbing ${
+      className={`flex cursor-grab touch-manipulation items-center gap-1.5 rounded-md border-l-2 px-1.5 py-0.5 transition-[background-color,transform] hover:bg-raised active:scale-[0.985] active:cursor-grabbing ${
         isDragging ? 'opacity-30' : ''
       }`}
       style={{borderLeftColor: lookups.color(item)}}
