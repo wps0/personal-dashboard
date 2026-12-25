@@ -10,11 +10,12 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import {ghostUnderPointer, useDragSensors} from '../dnd';
-import {ChevronLeft, ChevronRight, Redo2} from 'lucide-react';
+import {ChevronDown, ChevronLeft, ChevronRight, Redo2} from 'lucide-react';
 import {memo, useCallback, useMemo, useState, type ReactNode} from 'react';
 import {BufferedTextarea} from '../components/buffered';
 import {HoursInput} from '../components/hours_input';
 import {WeekNav} from '../components/week_nav';
+import {NeedList, WeekMeter} from '../components/week_needs';
 import {fmtDuration, URGENCY_CLASS} from '../format';
 import {
   useCapacities,
@@ -44,6 +45,7 @@ import {
   urgency,
 } from '../model/selectors';
 import type {Allocation, ISODate, Item} from '../model/types';
+import {weekNeeds} from '../model/week_needs';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 import {useNavTarget} from '../keyboard';
@@ -66,7 +68,7 @@ const NO_ALLOCS: Allocation[] = [];
 /**
  * The drag-and-drop context lives here and must not re-render on data changes:
  * when it does, dnd-kit re-renders every draggable. Data subscriptions live in
- * the children (WeekGrid, WeekTotal) instead.
+ * the children (WeekGrid) instead.
  */
 export function WeekView({week}: {week?: ISODate}) {
   const today = useToday();
@@ -127,7 +129,6 @@ export function WeekView({week}: {week?: ISODate}) {
         <div className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-2 py-1 sm:px-3">
           <WeekNav start={start} />
           {start === thisWeek && today !== start && <RolloverToggle />}
-          <WeekTotal start={start} />
         </div>
         <WeekGrid start={start} today={today} />
       </div>
@@ -135,41 +136,6 @@ export function WeekView({week}: {week?: ISODate}) {
         {dragging && <DragPreview drag={dragging} />}
       </DragOverlay>
     </DndContext>
-  );
-}
-
-function WeekTotal({start}: {start: ISODate}) {
-  const days = useMemo(
-    () => Array.from({length: 7}, (_, i) => addDays(start, i)),
-    [start],
-  );
-  const allocations = useStore(s => s.data.allocations);
-  const capacities = useCapacities(days);
-  const planned = days.reduce(
-    (sum, d) =>
-      sum +
-      plannedOnDay(
-        allocations.filter(a => a.date === d),
-        capacities.get(d)!,
-      ),
-    0,
-  );
-  const capacity = [...capacities.values()].reduce(
-    (sum, c) => sum + c.total,
-    0,
-  );
-  return (
-    <span
-      className={`ml-auto text-[12px] whitespace-nowrap tabular-nums ${planned > capacity ? 'text-danger' : 'text-dim'}`}
-      title="Planned this week / capacity"
-    >
-      {/* On phones as short as the day badges: "11.5h/27h". */}
-      <span className="hidden sm:inline">Week: </span>
-      {fmtDuration(planned)}
-      <span className="hidden sm:inline"> planned of </span>
-      <span className="sm:hidden">/</span>
-      {fmtDuration(capacity)}
-    </span>
   );
 }
 
@@ -263,11 +229,7 @@ function WeekGrid({start, today}: {start: ISODate; today: ISODate}) {
           <div className="grid gap-2 md:col-span-2 md:min-h-0 md:grid-cols-2">
             {days.slice(5).map((d, i) => dayBox(d, i + 5))}
           </div>
-          <BacklogBox
-            lookups={lookups}
-            today={today}
-            month={monthKey(addDays(start, 3))}
-          />
+          <BacklogBox lookups={lookups} today={today} start={start} />
         </div>
       </div>
     </div>
@@ -539,7 +501,7 @@ const AllocationContent = memo(function AllocationContent(props: {
 const BacklogBox = memo(function BacklogBox(props: {
   lookups: Lookups;
   today: ISODate;
-  month: string;
+  start: ISODate;
 }) {
   const {setNodeRef, isOver} = useDroppable({id: 'backlog'});
   return (
@@ -555,12 +517,13 @@ const BacklogBox = memo(function BacklogBox(props: {
 const BacklogContents = memo(function BacklogContents({
   lookups,
   today,
-  month,
+  start,
 }: {
   lookups: Lookups;
   today: ISODate;
-  month: string;
+  start: ISODate;
 }) {
+  const month = monthKey(addDays(start, 3));
   const items = useStore(s => s.data.items);
   const allocations = useStore(s => s.data.allocations);
   const projects = useStore(s => s.data.projects);
@@ -570,13 +533,21 @@ const BacklogContents = memo(function BacklogContents({
   const [backlogRows, setBacklogRows] = useState(BACKLOG_ROWS);
   const [missedRows, setMissedRows] = useState(MISSED_ROWS);
 
-  const {backlog, missed} = useMemo(() => {
+  const {needs, backlog, missed} = useMemo(() => {
     const slice = {items, allocations, projects};
+    const needs = weekNeeds(slice, today, start);
+    const needed = new Set(
+      needs.projects.flatMap(p => p.tasks.map(t => t.item.id)),
+    );
     return {
-      backlog: backlogItems(slice, today),
+      needs,
+      backlog: backlogItems(slice, today).filter(b => !needed.has(b.item.id)),
       missed: missedAllocations(slice, today),
     };
-  }, [items, allocations, projects, today]);
+  }, [items, allocations, projects, today, start]);
+  // Folded while the week needs something: start with that.
+  const [unfolded, setUnfolded] = useState<boolean | null>(null);
+  const showBacklog = unfolded ?? !needs.projects.length;
   const visible = areaFilter
     ? backlog.filter(
         b => lookups.project(b.item.projectId)?.areaId === areaFilter,
@@ -585,32 +556,16 @@ const BacklogContents = memo(function BacklogContents({
 
   return (
     <>
-      <header className="flex items-center gap-1 border-b border-line px-1.5 py-1">
+      <header className="flex flex-wrap items-center gap-1 border-b border-line px-1.5 py-1">
         <Tab active={tab === 'backlog'} onClick={() => setTab('backlog')}>
-          Backlog <span className="text-dim/70">{backlog.length}</span>
+          Tasks
         </Tab>
         <Tab active={tab === 'notes'} onClick={() => setTab('notes')}>
           {monthName(month)}
         </Tab>
-        {tab === 'backlog' && (
-          <div className="ml-auto flex gap-0.5">
-            {[null, ...areas].map(a => (
-              <button
-                key={a?.id ?? 'all'}
-                onClick={() => setAreaFilter(a?.id ?? null)}
-                className={`flex items-center gap-1 rounded px-1.5 text-[11px] ${areaFilter === (a?.id ?? null) ? 'bg-raised text-fg' : 'text-dim hover:text-fg'}`}
-              >
-                {a && (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{background: a.color}}
-                  />
-                )}
-                {a ? a.name : 'all'}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="ml-auto w-96 pr-1 pl-2">
+          <WeekMeter start={start} />
+        </div>
       </header>
       {tab === 'notes' ? (
         <MonthNote month={month} />
@@ -638,7 +593,44 @@ const BacklogContents = memo(function BacklogContents({
               />
             </div>
           )}
-          {visible.length === 0 ? (
+          <NeedList
+            needs={needs}
+            end={addDays(start, 6)}
+            lookups={lookups}
+            today={today}
+          />
+          <div className="mt-1 flex items-center gap-0.5">
+            <button
+              aria-expanded={showBacklog}
+              onClick={() => setUnfolded(!showBacklog)}
+              className="label mr-auto flex items-center gap-1 rounded px-1 py-0.5 hover:bg-raised"
+            >
+              <ChevronDown
+                size={14}
+                aria-hidden
+                className={showBacklog ? '' : '-rotate-90'}
+              />
+              {needs.projects.length ? 'Other tasks' : 'Tasks to plan'}
+              <span className="font-normal text-dim">{backlog.length}</span>
+            </button>
+            {showBacklog &&
+              [null, ...areas].map(a => (
+                <button
+                  key={a?.id ?? 'all'}
+                  onClick={() => setAreaFilter(a?.id ?? null)}
+                  className={`flex items-center gap-1 rounded px-1.5 text-[11px] ${areaFilter === (a?.id ?? null) ? 'bg-raised text-fg' : 'text-dim hover:text-fg'}`}
+                >
+                  {a && (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{background: a.color}}
+                    />
+                  )}
+                  {a ? a.name : 'all'}
+                </button>
+              ))}
+          </div>
+          {!showBacklog ? null : visible.length === 0 ? (
             <p className="p-3 text-center text-dim">
               Nothing left to schedule{areaFilter ? ' in this area' : ''}. Drop
               a block here to unschedule it.
