@@ -159,7 +159,14 @@ export function SessionDetails({session}: {session: Session}) {
                 label="Compare with"
                 options={[
                   {value: 'all', label: 'All gyms'},
-                  {value: 'place', label: `Only ${place?.name ?? 'here'}`},
+                  {
+                    value: 'place',
+                    label: (
+                      <span className="block truncate px-3">
+                        Only {place?.name ?? 'here'}
+                      </span>
+                    ),
+                  },
                 ]}
                 value={scope}
                 onChange={setScope}
