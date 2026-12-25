@@ -182,6 +182,8 @@ export const CLIMB_COLOURS: readonly (readonly [string, string])[] = [
   ['White', '#f5f5f5'],
   ['Grey', '#9ca3af'],
 ];
+/** How long the log's current-tab mark takes to slide to a new tab. */
+export const CLIMB_TAB_SLIDE_MS = 120;
 /** Changes the log's Undo can go back. */
 export const CLIMB_UNDO_STEPS = 50;
 /** How long the log's undo bar stays after a change. */
