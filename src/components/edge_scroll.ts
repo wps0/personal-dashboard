@@ -1,0 +1,44 @@
+/**
+ * @fileoverview Scrolling the calendar's hours while something is dragged
+ * near their top or bottom.
+ */
+import {DRAG_SCROLL_PX_PER_S, DRAG_SCROLL_ZONE_PX} from '../config';
+
+/**
+ * How fast to scroll (px per second, up is negative) with the pointer at `y`:
+ * not at all in the middle, faster towards an edge, and no faster past it.
+ */
+export function scrollSpeed(
+  y: number,
+  {top, bottom}: {top: number; bottom: number},
+): number {
+  const depth = (px: number) =>
+    Math.max(0, Math.min(1, 1 - px / DRAG_SCROLL_ZONE_PX));
+  return DRAG_SCROLL_PX_PER_S * (depth(bottom - y) - depth(y - top));
+}
+
+/**
+ * Scrolls the hours for as long as a drag lasts: until the returned function
+ * is called. `pointer` gives its height in the window, or null while it's not
+ * over the hours.
+ */
+export function scrollWhileDragging(pointer: () => number | null): () => void {
+  const hours = document.querySelector('[data-hours]');
+  if (!hours) return () => {};
+  let last = performance.now();
+  // The part of a pixel left over from the frames before.
+  let rest = 0;
+  const step = (now: number) => {
+    const y = pointer();
+    const speed =
+      y === null ? 0 : scrollSpeed(y, hours.getBoundingClientRect());
+    rest = speed ? rest + (speed * (now - last)) / 1000 : 0;
+    const px = Math.trunc(rest);
+    rest -= px;
+    last = now;
+    if (px) hours.scrollTop += px;
+    if (hours.isConnected) frame = requestAnimationFrame(step);
+  };
+  let frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
+}

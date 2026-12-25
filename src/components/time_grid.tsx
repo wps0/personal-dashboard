@@ -101,6 +101,7 @@ import {
 import {noGoogleEvents, useGoogleEvents} from '../google/use_google_events';
 import {layoutAllDay} from '../google/spans';
 import {shownEndMin, type GEvent} from '../google/events';
+import {scrollWhileDragging} from './edge_scroll';
 import {DraftEditor, EventEditor, useDraftLook} from './event_editor';
 import {BlockLabel, blockTextClass} from './block_label';
 import {Popover, PopoverAnchor, PopoverContent, useBeside} from './ui/popover';
@@ -252,6 +253,7 @@ export function TimeGridDnd({
   const grab = useRef(0);
   const pointerY = useRef(0);
   const over = useRef<string | null>(null);
+  const stopScrolling = useRef<() => void>(undefined);
   const [dragging, setDragging] = useState<Drag | null>(null);
 
   const sensors = useDragSensors();
@@ -296,6 +298,7 @@ export function TimeGridDnd({
     window.removeEventListener('pointermove', trackPointer);
     window.removeEventListener('touchmove', trackPointer);
     window.removeEventListener('scroll', updatePreview, true);
+    stopScrolling.current?.();
     over.current = null;
     useDropPreview.setState(NO_PREVIEW);
   };
@@ -308,8 +311,11 @@ export function TimeGridDnd({
     pointerY.current = clientY(e.activatorEvent);
     window.addEventListener('pointermove', trackPointer);
     window.addEventListener('touchmove', trackPointer);
-    // The grid auto-scrolls near its edges; keep the preview under the pointer.
+    // Near their edges the hours scroll; keep the preview under the pointer.
     window.addEventListener('scroll', updatePreview, true);
+    stopScrolling.current = scrollWhileDragging(() =>
+      over.current?.startsWith('col|') ? pointerY.current : null,
+    );
     const handle = (e.activatorEvent?.target as Element | null)?.closest(
       '[aria-roledescription="draggable"]',
     );
@@ -326,6 +332,7 @@ export function TimeGridDnd({
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
     suppressClicks();
+    const {landing} = useDropPreview.getState();
     stopTracking();
     const drag = e.active.data.current as Drag | undefined;
     const target = e.over?.id;
@@ -354,8 +361,8 @@ export function TimeGridDnd({
       else updateEvent(drag.event.id, {date, allDay: true});
       return;
     }
-    // Lands where the preview showed it: same pointer position, same math.
-    const start = dropStart(date, drag);
+    // Where the preview showed it, even if the hours have scrolled since.
+    const start = landing?.date === date ? landing.at : dropStart(date, drag);
     if (start === null) return;
     if (drag.kind === 'alloc' && isPick(drag.alloc)) {
       placePick(drag.alloc, date, hoursOnDay(drag.alloc), {
@@ -400,6 +407,8 @@ export function TimeGridDnd({
       // The target is the column under the pointer (the floating copy is
       // hidden over columns, so it can't be used to detect the target).
       collisionDetection={pointerWithin}
+      // Its own scrolling is much too fast (see edge_scroll).
+      autoScroll={false}
       onDragStart={onDragStart}
       onDragOver={trackOver}
       onDragMove={trackOver}
@@ -615,6 +624,7 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
       </div>
       <div
         ref={scrollRef}
+        data-hours
         className="scroll-thin relative min-h-0 flex-1 overflow-y-auto"
       >
         <div
