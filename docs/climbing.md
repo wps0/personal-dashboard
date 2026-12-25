@@ -179,8 +179,9 @@ What climbers and coaches track to see progress:
 - **Grades, week by week:** two lines on the grade scale, the average of
   your 5 hardest and your typical climb. A week without climbing is a gap,
   not a zero.
-- **Every chart has a table** of the same numbers ("table"). Tapping a bar
-  or a point shows its numbers.
+- **Every chart has a table** of the same numbers ("table"). Pointing at a
+  week or a grade in a chart, here and in History, or tapping it, shows a
+  card with its numbers.
 
 **History:** sessions a week, then every session, with its place, length,
 climbs, flashes and hardest climb.

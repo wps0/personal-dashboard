@@ -204,3 +204,5 @@ export const CLIMB_TODAY_SESSIONS = 3;
 export const CLIMB_TODAY_SESSIONS_WIDE = 6;
 /** Weeks in History's "sessions a week". */
 export const CLIMB_HISTORY_WEEKS = 12;
+/** Around the card with a chart's numbers: to its column or row, and to the screen's edge. */
+export const CLIMB_TIP_GAP_PX = 8;

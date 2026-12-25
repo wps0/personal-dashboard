@@ -296,7 +296,12 @@ export function ProgressView() {
             />
           }
         >
-          <NowVsPast rows={tries} nowLabel={nowLabel} pastLabel={pastLabel} />
+          <NowVsPast
+            rows={tries}
+            nowLabel={nowLabel}
+            pastLabel={pastLabel}
+            unit="tries"
+          />
         </ChartSection>
         <ChartSection
           title={`Climbs per ${per}, by grade`}

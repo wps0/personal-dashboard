@@ -1,9 +1,15 @@
 import {ChevronRight, History, Plus, Timer} from 'lucide-react';
 import {useState} from 'react';
 import {CLIMB_HISTORY_WEEKS} from '../config';
+import {ChartTips} from './chart_tips';
 import {num} from './charts';
-import {settingsOf, type GradeSystem, type Session} from './model/data';
-import {monthName, shortDate, today} from './model/dates';
+import {
+  settingsOf,
+  type ClimbData,
+  type GradeSystem,
+  type Session,
+} from './model/data';
+import {addDays, datesText, monthName, shortDate, today} from './model/dates';
 import {systemOf} from './model/grades';
 import {placeById} from './model/places';
 import {
@@ -80,26 +86,7 @@ export function HistoryView({id}: {id?: string}) {
             <Plus size={15} aria-hidden /> session
           </button>
         </div>
-        <div
-          className="mt-1 flex h-16 items-end gap-1.5"
-          role="img"
-          aria-label={`Sessions a week: ${weeks.map(w => w.count).join(', ')}`}
-        >
-          {weeks.map((w, i) => (
-            <span
-              key={w.from}
-              className="flex h-full flex-1 flex-col items-center justify-end"
-            >
-              <span className="text-[11px] text-dim tabular-nums">
-                {w.count || ''}
-              </span>
-              <span
-                className={`w-full rounded-t-[4px] ${i === weeks.length - 1 ? 'bg-accent' : 'bg-dim/50'}`}
-                style={{height: `${w.count ? (w.count / most) * 75 : 3}%`}}
-              />
-            </span>
-          ))}
-        </div>
+        <WeekBars data={data} weeks={weeks} most={most} />
         <div className="mt-1 flex justify-between text-[11px] text-dim">
           <span>{shortDate(weeks[0].from).replace(/^\w+ /, '')}</span>
           <span>this week</span>
@@ -120,6 +107,54 @@ export function HistoryView({id}: {id?: string}) {
       ))}
       {adding && <SessionSheet onClose={() => setAdding(false)} />}
     </TabScreen>
+  );
+}
+
+/** A bar for each week's sessions, this week's in the accent. */
+function WeekBars({
+  data,
+  weeks,
+  most,
+}: {
+  data: ClimbData;
+  weeks: readonly {from: string; count: number}[];
+  most: number;
+}) {
+  const tips = weeks.map(({from, count}) => {
+    const to = addDays(from, 6);
+    const climbs = data.sessions
+      .filter(s => dayOf(s) >= from && dayOf(s) <= to)
+      .flatMap(s => s.climbs).length;
+    return {
+      title: datesText(from, to),
+      main: count ? `${count} session${count === 1 ? '' : 's'}` : 'No sessions',
+      rows: count ? [{label: 'Climbs', value: String(climbs)}] : [],
+    };
+  });
+  return (
+    <div className="relative -mx-[3px] mt-1 h-16">
+      <ChartTips label="Sessions a week" axis="x" tips={tips} />
+      <div
+        className="pointer-events-none relative flex h-full items-end"
+        role="img"
+        aria-label={`Sessions a week: ${weeks.map(w => w.count).join(', ')}`}
+      >
+        {weeks.map((w, i) => (
+          <span
+            key={w.from}
+            className="flex h-full flex-1 flex-col items-center justify-end px-[3px]"
+          >
+            <span className="text-[11px] text-dim tabular-nums">
+              {w.count || ''}
+            </span>
+            <span
+              className={`w-full rounded-t-[4px] ${i === weeks.length - 1 ? 'bg-accent' : 'bg-dim/50'}`}
+              style={{height: `${w.count ? (w.count / most) * 75 : 3}%`}}
+            />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
