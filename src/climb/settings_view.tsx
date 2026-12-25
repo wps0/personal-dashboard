@@ -3,14 +3,14 @@ import {useRef, useState, type ReactNode} from 'react';
 import type {SyncState} from '../saving/sync_runner';
 import {useTheme, type ThemeChoice} from '../theme';
 import {GradeSystem, settingsOf, type Place} from './model/data';
+import {buttons, pickedButtons, scale, systemOf} from './model/grades';
 import {
-  buttons,
-  defaultRange,
-  pickedButtons,
-  scale,
-  systemOf,
-} from './model/grades';
-import {addPlace, placesOf, updateSettings} from './model/places';
+  addPlace,
+  placesOf,
+  resetButtons,
+  setScale,
+  updateSettings,
+} from './model/places';
 import {href} from './router';
 import {setSyncOn, signIn, useDrive} from './google';
 import {downloadBinary, downloadJson, readExport} from './storage';
@@ -32,7 +32,7 @@ const THEMES: {value: ThemeChoice; label: string}[] = [
   {value: 'dark', label: 'Dark'},
 ];
 
-const SYSTEMS: {value: 'font' | 'v'; label: string}[] = [
+const SYSTEMS: {value: GradeSystem; label: string}[] = [
   {value: 'font', label: 'Font (6A, 6B+…)'},
   {value: 'v', label: 'V (V3, V4…)'},
 ];
@@ -82,15 +82,6 @@ function GradesSettings() {
     if (next.length)
       change(d => updateSettings(d, pickedButtons(system, next)));
   };
-  const reset = (to: GradeSystem) =>
-    // Back to the scale's default range, nothing picked.
-    change(d =>
-      updateSettings(d, {
-        buttons: [],
-        buttonsFrom: defaultRange(to)[0],
-        buttonsTo: defaultRange(to)[1],
-      }),
-    );
   return (
     <Section
       title="Grades"
@@ -98,7 +89,7 @@ function GradesSettings() {
         settings.buttons.length > 0 && (
           <button
             type="button"
-            onClick={() => reset(system)}
+            onClick={() => change(d => resetButtons(d, system))}
             className="text-[14px] text-accent"
           >
             reset
@@ -109,8 +100,8 @@ function GradesSettings() {
       <Segmented
         label="Grade scale"
         options={SYSTEMS}
-        value={system === GradeSystem.V ? 'v' : 'font'}
-        onChange={v => reset(v === 'v' ? GradeSystem.V : GradeSystem.FONT)}
+        value={system}
+        onChange={to => change(d => setScale(d, to))}
       />
       <div className={`mt-2 grid grid-cols-6 gap-1.5 p-3 ${BLOCK}`}>
         {grades.map(g => {
