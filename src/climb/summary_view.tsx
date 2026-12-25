@@ -1,21 +1,17 @@
-import {
-  timestampDate,
-  timestampFromDate,
-  timestampMs,
-} from '@bufbuild/protobuf/wkt';
+import {timestampDate, timestampMs} from '@bufbuild/protobuf/wkt';
 import {Pencil, Plus, Trash2, Trophy, Undo2, Zap} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
 import {NowVsPast, num, Tile, trendOf} from './charts';
 import {ClimbSheet} from './climb_sheet';
 import {LogPanel, loggedText} from './log_panel';
+import {SessionSheet} from './session_sheet';
 import {settingsOf, type Climb, type Place, type Session} from './model/data';
-import {addDays, atTime, shortDate} from './model/dates';
+import {addDays, shortDate} from './model/dates';
 import {buttons, gradeOf, labelOf, systemOf, scale} from './model/grades';
 import {placeById} from './model/places';
 import {
   dayOf,
   deleteSession,
-  editSession,
   formatLength,
   lengthOf,
   logClimb,
@@ -28,15 +24,7 @@ import {firsts, sessionStats, type Scope} from './model/stats';
 import {CLIMB_COMPARE_DAYS} from '../config';
 import {href, navigate} from './router';
 import {change, undo, useClimb} from './store';
-import {
-  BLOCK,
-  IN_BLOCK,
-  Section,
-  Segmented,
-  SMALL_BUTTON,
-  SubScreen,
-  Swatch,
-} from './ui';
+import {BLOCK, Section, Segmented, SMALL_BUTTON, SubScreen, Swatch} from './ui';
 
 /**
  * A finished session: its climbs as they went, which can be changed, its
@@ -119,73 +107,89 @@ export function SummaryView({id}: {id: string}) {
           </div>
         )}
       </div>
-      <Section title="By grade, against an average session">
-        <div className="mb-3 flex">
-          <Segmented<Scope>
-            label="Compare with"
-            options={[
-              {value: 'all', label: 'All gyms'},
-              {value: 'place', label: `Only ${place?.name ?? 'here'}`},
-            ]}
-            value={scope}
-            onChange={setScope}
-          />
+      {n === 0 ? (
+        <div className="px-4 pt-4">
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[17px] font-semibold text-on-accent"
+          >
+            <Plus size={20} aria-hidden /> Add its climbs
+          </button>
         </div>
-        <div className={`p-4 ${BLOCK}`}>
-          <NowVsPast
-            rows={stats.rows}
-            nowLabel="This session"
-            pastLabel={`Average session, last ${CLIMB_COMPARE_DAYS} days`}
-          />
-          <p className="mt-2 text-[12px] text-dim">
-            {stats.sessions
-              ? `The average of your ${stats.sessions} session${stats.sessions === 1 ? '' : 's'}${scope === 'place' ? ` at ${place?.name}` : ''} since ${since}.`
-              : `No sessions${scope === 'place' ? ` at ${place?.name}` : ''} in the ${CLIMB_COMPARE_DAYS} days before to compare with.`}
-          </p>
-        </div>
-      </Section>
-      <Section title="Numbers, against the same average">
-        <div className="grid grid-cols-2 gap-2">
-          <Tile
-            label="Climbs"
-            value={n}
-            was={avg(stats.climbs.avg)}
-            trend={trendOf(n, stats.climbs.avg)}
-          />
-          <Tile
-            label="Hardest"
-            value={stats.hardest.now ?? '–'}
-            was={stats.hardest.avg ? `avg ${stats.hardest.avg}` : 'no average'}
-            trend={
-              stats.hardest.avg
-                ? trendOf(rank(stats.hardest.now), rank(stats.hardest.avg))
-                : undefined
-            }
-          />
-          <Tile
-            label="Flashed"
-            value={stats.flashed.now}
-            was={avg(stats.flashed.avg)}
-            trend={trendOf(stats.flashed.now, stats.flashed.avg)}
-          />
-          <Tile
-            label="Tries per climb"
-            value={num(Math.round(stats.triesPerClimb.now * 10) / 10)}
-            was={
-              stats.triesPerClimb.avg === null
-                ? 'no average'
-                : `avg ${num(Math.round(stats.triesPerClimb.avg * 10) / 10)}`
-            }
-            trend={trendOf(
-              Math.round(stats.triesPerClimb.now * 10),
-              stats.triesPerClimb.avg === null
-                ? null
-                : Math.round(stats.triesPerClimb.avg * 10),
-            )}
-            better="down"
-          />
-        </div>
-      </Section>
+      ) : (
+        <>
+          <Section title="By grade, against an average session">
+            <div className="mb-3 flex">
+              <Segmented<Scope>
+                label="Compare with"
+                options={[
+                  {value: 'all', label: 'All gyms'},
+                  {value: 'place', label: `Only ${place?.name ?? 'here'}`},
+                ]}
+                value={scope}
+                onChange={setScope}
+              />
+            </div>
+            <div className={`p-4 ${BLOCK}`}>
+              <NowVsPast
+                rows={stats.rows}
+                nowLabel="This session"
+                pastLabel={`Average session, last ${CLIMB_COMPARE_DAYS} days`}
+              />
+              <p className="mt-2 text-[12px] text-dim">
+                {stats.sessions
+                  ? `The average of your ${stats.sessions} session${stats.sessions === 1 ? '' : 's'}${scope === 'place' ? ` at ${place?.name}` : ''} since ${since}.`
+                  : `No sessions${scope === 'place' ? ` at ${place?.name}` : ''} in the ${CLIMB_COMPARE_DAYS} days before to compare with.`}
+              </p>
+            </div>
+          </Section>
+          <Section title="Numbers, against the same average">
+            <div className="grid grid-cols-2 gap-2">
+              <Tile
+                label="Climbs"
+                value={n}
+                was={avg(stats.climbs.avg)}
+                trend={trendOf(n, stats.climbs.avg)}
+              />
+              <Tile
+                label="Hardest"
+                value={stats.hardest.now ?? '–'}
+                was={
+                  stats.hardest.avg ? `avg ${stats.hardest.avg}` : 'no average'
+                }
+                trend={
+                  stats.hardest.avg
+                    ? trendOf(rank(stats.hardest.now), rank(stats.hardest.avg))
+                    : undefined
+                }
+              />
+              <Tile
+                label="Flashed"
+                value={stats.flashed.now}
+                was={avg(stats.flashed.avg)}
+                trend={trendOf(stats.flashed.now, stats.flashed.avg)}
+              />
+              <Tile
+                label="Tries per climb"
+                value={num(Math.round(stats.triesPerClimb.now * 10) / 10)}
+                was={
+                  stats.triesPerClimb.avg === null
+                    ? 'no average'
+                    : `avg ${num(Math.round(stats.triesPerClimb.avg * 10) / 10)}`
+                }
+                trend={trendOf(
+                  Math.round(stats.triesPerClimb.now * 10),
+                  stats.triesPerClimb.avg === null
+                    ? null
+                    : Math.round(stats.triesPerClimb.avg * 10),
+                )}
+                better="down"
+              />
+            </div>
+          </Section>
+        </>
+      )}
       <Section
         title="Climbs"
         more={
@@ -242,9 +246,6 @@ export function SummaryView({id}: {id: string}) {
       {editingSession && (
         <SessionSheet
           session={session}
-          places={data.places.filter(
-            p => !p.archived || p.id === session.placeId,
-          )}
           onClose={() => setEditingSession(false)}
         />
       )}
@@ -422,109 +423,6 @@ function Timeline({
         </div>
       </Moment>
     </ol>
-  );
-}
-
-/** Where and when a session was, to correct it afterwards. */
-function SessionSheet({
-  session,
-  places,
-  onClose,
-}: {
-  session: Session;
-  places: Place[];
-  onClose(): void;
-}) {
-  const [placeId, setPlaceId] = useState(session.placeId);
-  const [start, setStart] = useState(timeOf(session.start));
-  const [end, setEnd] = useState(timeOf(session.end));
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  const save = () => {
-    const day = dayOf(session);
-    const from = atTime(day, start);
-    let to = atTime(day, end);
-    if (!from || !to) {
-      setError('Times look like 18:30.');
-      return;
-    }
-    // Past midnight.
-    if (to <= from) to = new Date(to.getTime() + 86_400_000);
-    change(
-      d =>
-        editSession(d, session.id, {
-          placeId,
-          start: timestampFromDate(from),
-          end: timestampFromDate(to),
-        }),
-      'Session changed',
-    );
-    onClose();
-  };
-  const field = `h-12 w-full px-4 text-[16px] text-strong ${IN_BLOCK}`;
-  return (
-    <div
-      className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        role="dialog"
-        aria-label="Edit the session"
-        className="rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-        <h2 className="mb-3 text-[17px] font-semibold text-strong">
-          {shortDate(dayOf(session))}
-        </h2>
-        <div className="mb-1 text-[12px] text-dim">Gym</div>
-        <select
-          aria-label="Gym"
-          value={placeId}
-          onChange={e => setPlaceId(e.target.value)}
-          className={field}
-        >
-          {places.map(p => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <label>
-            <span className="mb-1 block text-[12px] text-dim">Started</span>
-            <input
-              value={start}
-              inputMode="numeric"
-              aria-label="Started"
-              onChange={e => setStart(e.target.value)}
-              className={`${field} tabular-nums`}
-            />
-          </label>
-          <label>
-            <span className="mb-1 block text-[12px] text-dim">Finished</span>
-            <input
-              value={end}
-              inputMode="numeric"
-              aria-label="Finished"
-              onChange={e => setEnd(e.target.value)}
-              className={`${field} tabular-nums`}
-            />
-          </label>
-        </div>
-        {error && <p className="mt-2 text-[14px] text-danger">{error}</p>}
-        <button
-          type="button"
-          onClick={save}
-          className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
-        >
-          Save
-        </button>
-      </div>
-    </div>
   );
 }
 

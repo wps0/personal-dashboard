@@ -21,13 +21,17 @@ import {
   type GradeSystem,
   type Session,
 } from './data';
-import {hhmm, isoDate} from './dates';
+import {daysBetween, hhmm, isoDate} from './dates';
 import {rankOf, scale} from './grades';
 
 /** The last of `list` that `test` accepts. */
 function lastOf<T>(list: readonly T[], test: (t: T) => boolean): T | undefined {
   for (let i = list.length - 1; i >= 0; i--) if (test(list[i])) return list[i];
   return undefined;
+}
+
+function startMs(s: Session): number {
+  return s.start ? timestampMs(s.start) : 0;
 }
 
 /** The session that's running, if any (the latest, should there be more). */
@@ -45,7 +49,14 @@ export function sessionById(data: ClimbData, id: string): Session | undefined {
  */
 export function nextPlaceId(data: ClimbData): string | undefined {
   const open = data.places.filter(p => !p.archived);
-  const last = lastOf(data.sessions, s => open.some(p => p.id === s.placeId));
+  // By when they were, not as stored: a past one can be added later.
+  let last: Session | undefined;
+  for (const s of data.sessions)
+    if (
+      open.some(p => p.id === s.placeId) &&
+      (!last || startMs(s) >= startMs(last))
+    )
+      last = s;
   return last?.placeId ?? open[0]?.id;
 }
 
@@ -59,6 +70,25 @@ export function startSession(
     id: newId(),
     placeId,
     start: timestampFromDate(now),
+  });
+  return [{...data, sessions: [...data.sessions, session]}, session.id];
+}
+
+/**
+ * Adds a session climbed without the log, finished and with no climbs yet;
+ * returns it with the data.
+ */
+export function addPastSession(
+  data: ClimbData,
+  placeId: string,
+  start: Date,
+  end: Date,
+): [ClimbData, string] {
+  const session = create(pb.SessionSchema, {
+    id: newId(),
+    placeId,
+    start: timestampFromDate(start),
+    end: timestampFromDate(end),
   });
   return [{...data, sessions: [...data.sessions, session]}, session.id];
 }
@@ -87,13 +117,33 @@ export function finishSession(
   return updateSession(data, id, s => ({...s, end: timestampFromDate(now)}));
 }
 
-/** Changes where and when a session was; its climbs stay as they are. */
+/**
+ * Changes where and when a session was. Moved to another day, its climbs
+ * move along, at the times of day they were.
+ */
 export function editSession(
   data: ClimbData,
   id: string,
-  patch: Partial<Pick<Session, 'placeId' | 'start' | 'end'>>,
+  to: {placeId: string; start: Date; end: Date},
 ): ClimbData {
-  return updateSession(data, id, s => ({...s, ...patch}));
+  return updateSession(data, id, s => {
+    const from = s.start ? timestampDate(s.start) : to.start;
+    const days = daysBetween(isoDate(from), isoDate(to.start));
+    return {
+      ...s,
+      placeId: to.placeId,
+      start: timestampFromDate(to.start),
+      end: timestampFromDate(to.end),
+      climbs: !days
+        ? s.climbs
+        : s.climbs.map(c => {
+            if (!c.at) return c;
+            const at = timestampDate(c.at);
+            at.setDate(at.getDate() + days);
+            return {...c, at: timestampFromDate(at)};
+          }),
+    };
+  });
 }
 
 /**

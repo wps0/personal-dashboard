@@ -98,6 +98,20 @@ to show yet. See the open questions.
 15. My climbing data is mine and separate from the dashboard: its own file,
     exportable, synced to my Drive if I want.
 
+## When it doesn't go to plan
+
+The stories above are the planned path. These are the ways off it, and how
+the log gets you back:
+
+| What happens | What the log does |
+|---|---|
+| You forget **Finish** | After 3 hours with nothing logged, Today and the session ask "Still climbing?" and finish it at the last climb's time |
+| You tap the wrong grade or tries | **Undo** right after, or tap the climb to change anything about it, during the session or later |
+| You forget to log a climb | **+ climbs** on the finished session: the same panel as while climbing |
+| You climb without the phone | **+ session** in History: the gym, the date and the times, then its climbs |
+| You pick the wrong gym, day or time | **Edit** on the session; on another day, its climbs move along |
+| You delete something by mistake | **Undo**, for the last 50 changes |
+
 ## What to measure
 
 What climbers and coaches track to see progress:

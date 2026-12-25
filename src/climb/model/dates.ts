@@ -36,6 +36,15 @@ export function addDays(date: string, days: number): string {
   return isoDate(new Date(y, m - 1, d + days));
 }
 
+/** Days from one date to another, over clock changes too. */
+export function daysBetween(from: string, to: string): number {
+  const t = (d: string) => {
+    const [y, m, day] = d.split('-').map(Number);
+    return Date.UTC(y, m - 1, day);
+  };
+  return Math.round((t(to) - t(from)) / 86_400_000);
+}
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = [
   'Jan',
