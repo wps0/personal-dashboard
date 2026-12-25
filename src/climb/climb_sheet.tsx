@@ -3,22 +3,24 @@
 import {timestampDate, timestampFromDate} from '@bufbuild/protobuf/wkt';
 import {Minus, Plus, Trash2} from 'lucide-react';
 import {useState} from 'react';
-import {type Climb, type GradeSystem, type Place} from './model/data';
+import type {Climb, GradeSystem, Place, Session} from './model/data';
 import {gradeOf, labelOf, scale} from './model/grades';
-import {deleteClimb, timeOf, updateClimb} from './model/sessions';
-import {atTime, isoDate} from './model/dates';
+import {deleteClimb, dayOfTime, timeOf, updateClimb} from './model/sessions';
+import {atTime} from './model/dates';
 import {change} from './store';
 import {Sheet, Swatch} from './ui';
 
 /** A logged climb, opened from the list: everything but the grade is optional. */
 export function ClimbSheet({
   climb,
+  session,
   place,
   grades,
   system,
   onClose,
 }: {
   climb: Climb;
+  session: Session;
   place: Place | undefined;
   /** The logging buttons' grades; More offers the rest of the scale. */
   grades: readonly string[];
@@ -42,7 +44,8 @@ export function ClimbSheet({
     let at = climb.at;
     // An untouched time keeps its seconds, and so its place in the list.
     if (time !== logTime) {
-      const day = isoDate(at ? timestampDate(at) : new Date());
+      const was = at ? timestampDate(at) : new Date();
+      const day = dayOfTime(session, was, time);
       const typed = atTime(day, time);
       if (!typed) {
         setError('Times look like 18:30.');

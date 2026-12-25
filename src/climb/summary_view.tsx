@@ -267,6 +267,7 @@ export function SessionDetails({session}: {session: Session}) {
       {climb && (
         <ClimbSheet
           climb={climb}
+          session={session}
           place={place}
           grades={buttons(settingsOf(data))}
           system={system}

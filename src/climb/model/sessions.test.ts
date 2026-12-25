@@ -7,6 +7,7 @@ import {
   addPastSession,
   climbsOf,
   dayOf,
+  dayOfTime,
   deleteClimb,
   editSession,
   finishSession,
@@ -134,6 +135,47 @@ describe('after a session', () => {
     const [d2, climb] = logClimb(d1, id, font('6A'), 2, at('18:10'));
     const d3 = updateClimb(d2, climb, {comment: 'left heel hook'});
     expect(climbsOf(d3, id)[0].comment).toBe('left heel hook');
+  });
+});
+
+describe('a time typed for a climb', () => {
+  const [data, gym] = twoGyms();
+  /** The day `time` goes on, typed for a climb at `was` in a session. */
+  const day = (start: string, end: string, was: string, time: string) => {
+    const [next] = addPastSession(data, gym, new Date(start), new Date(end));
+    return dayOfTime(next.sessions[0], new Date(was), time);
+  };
+  const late = ['2026-11-21T22:00', '2026-11-22T01:00'] as const;
+
+  it('is on the side of midnight that puts it in the session', () => {
+    expect(day(...late, '2026-11-21T23:50', '00:10')).toBe('2026-11-22');
+    expect(day(...late, '2026-11-21T23:50', '23:40')).toBe('2026-11-21');
+    // One added after the session starts at its end.
+    expect(day(...late, '2026-11-22T01:00', '23:00')).toBe('2026-11-21');
+    expect(day(...late, '2026-11-22T01:00', '00:30')).toBe('2026-11-22');
+  });
+
+  it('is as near the session as it can be, if outside it', () => {
+    expect(day(...late, '2026-11-21T23:50', '01:20')).toBe('2026-11-22');
+    expect(day(...late, '2026-11-22T00:30', '21:50')).toBe('2026-11-21');
+    const evening = ['2026-11-21T18:00', '2026-11-21T20:00'] as const;
+    expect(day(...evening, '2026-11-21T19:00', '17:55')).toBe('2026-11-21');
+    expect(day(...evening, '2026-11-21T19:00', '20:30')).toBe('2026-11-21');
+  });
+
+  it('stays on the climb’s own day in a session longer than a day', () => {
+    const long = ['2026-11-21T18:00', '2026-11-22T20:00'] as const;
+    expect(day(...long, '2026-11-22T19:00', '19:10')).toBe('2026-11-22');
+    expect(day(...long, '2026-11-21T19:00', '19:10')).toBe('2026-11-21');
+  });
+
+  it('is up to now while the session runs', () => {
+    const [next] = startSession(data, gym, new Date('2026-11-21T22:00'));
+    const was = new Date('2026-11-21T23:50');
+    const now = new Date('2026-11-22T00:30');
+    const typed = (time: string) => dayOfTime(next.sessions[0], was, time, now);
+    expect(typed('00:10')).toBe('2026-11-22');
+    expect(typed('22:15')).toBe('2026-11-21');
   });
 });
 
