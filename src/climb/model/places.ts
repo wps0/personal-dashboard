@@ -12,6 +12,7 @@ import {
   type Place,
   type Settings,
 } from './data';
+import {defaultRange, systemOf, type GradeSystem} from './grades';
 
 /** The gyms, in the order added; the archived ones only if asked. */
 export function placesOf(data: ClimbData, archived = false): Place[] {
@@ -114,4 +115,16 @@ export function updateSettings(
   patch: Partial<Omit<Settings, '$typeName' | '$unknown'>>,
 ): ClimbData {
   return {...data, settings: {...settingsOf(data), ...patch}};
+}
+
+/** Puts a scale's default grades on the logging buttons, nothing picked. */
+export function resetButtons(data: ClimbData, system: GradeSystem): ClimbData {
+  const [buttonsFrom, buttonsTo] = defaultRange(system);
+  return updateSettings(data, {buttons: [], buttonsFrom, buttonsTo});
+}
+
+/** Logs in `system` from now on. If it does already, picked buttons stay. */
+export function setScale(data: ClimbData, system: GradeSystem): ClimbData {
+  if (systemOf(settingsOf(data)) === system) return data;
+  return resetButtons(data, system);
 }

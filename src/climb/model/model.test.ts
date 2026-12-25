@@ -24,6 +24,7 @@ import {
   placesOf,
   removeColour,
   renameColour,
+  setScale,
   updatePlace,
   updateSettings,
 } from './places';
@@ -134,6 +135,20 @@ describe('picked logging buttons', () => {
     expect(buttons(settings)).toEqual(
       V.slice(V.indexOf('V0'), V.indexOf('V8') + 1),
     );
+  });
+});
+
+describe('the grade scale', () => {
+  it('chosen again keeps the picked buttons; another starts with its own', () => {
+    const picked = updateSettings(
+      emptyData(),
+      pickedButtons(GradeSystem.V, ['V3', 'V5']),
+    );
+    const same = setScale(picked, GradeSystem.V);
+    expect(buttons(settingsOf(same))).toEqual(['V3', 'V5']);
+    const font = settingsOf(setScale(picked, GradeSystem.FONT));
+    expect(systemOf(font)).toBe(GradeSystem.FONT);
+    expect(buttons(font)).toEqual(buttons(settingsOf(emptyData())));
   });
 });
 
