@@ -243,7 +243,7 @@ function WeekPanel({
       <p className="mt-1 text-[14px] text-fg">
         Your plans need <b className="text-strong">{wholeHours(week.need)}</b>
         {week.over > 0
-          ? `, ${wholeHours(week.over)} over capacity.`
+          ? `, ${wholeHours(week.over)} over.`
           : week.capacity === undefined
             ? '.'
             : ` of a ${wholeHours(week.capacity)} capacity.`}

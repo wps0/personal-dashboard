@@ -233,7 +233,7 @@ describe('the capacity of a week', () => {
       );
     expect(say(10)).toEqual({
       main: 'Until 18 Oct your plans need 14h a week. Your capacity is 10h.',
-      rest: 'That’s 8h over in all. After that, everything fits.',
+      rest: 'That’s 8h over in all.',
     });
     expect(say(20).main).toBe('Your plans fit.');
     expect(say().main).toBe('The busiest week is 5 Oct, with 14h.');
@@ -247,7 +247,7 @@ describe('the capacity of a week', () => {
     };
     expect(say(10, own)).toEqual({
       main: 'Until 18 Oct your plans need 14h a week. Your capacity is 8h on average.',
-      rest: 'That’s 12h over in all. After that, everything fits.',
+      rest: 'That’s 12h over in all.',
     });
     expect(
       planWeeks([], d.areas, WEEK, 3, 10, own).map(w => [w.capacity, w.note]),

@@ -144,7 +144,7 @@ function WholeWeek({
         needed
         {week.capacity !== undefined &&
           (week.over
-            ? `, ${wholeHours(week.over)} over your capacity`
+            ? `, ${wholeHours(week.over)} over`
             : ` of your ${wholeHours(week.capacity)}`)}
         {week.note && ` (${week.note})`}
       </p>
