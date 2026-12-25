@@ -1,0 +1,275 @@
+/**
+ * @fileoverview The long-term plan: the hours each project needs in the
+ * coming weeks, and how they compare with the hours you usually spend.
+ */
+
+import {PLAN_PACE_WEEKS} from '../config';
+import {
+  MONDAY,
+  addDays,
+  daysBetween,
+  shortDate,
+  startOfWeek,
+  toISODate,
+} from './dates';
+import {actualHours, allocationsByItem, isItemDone} from './selectors';
+import type {Allocation, AppData, Area, ISODate, Item, Project} from './types';
+
+/** A project's row in the plan. */
+export interface PlanRow {
+  project: Project;
+  start: ISODate;
+  /** Its due date, else its last task's; unset with neither. */
+  end?: ISODate;
+  /** Hours spent, and still needed. */
+  spent: number;
+  left: number;
+  /** Hours needed in each of the weeks asked for. */
+  weeks: number[];
+  /** Its open tasks with a due date, soonest first. */
+  due: Item[];
+  /** Open tasks with no estimate, so not in the hours. */
+  unestimated: number;
+  /** Hours of tasks with no date to finish by: in `left`, but in no week. */
+  undated: number;
+}
+
+/** The Mondays of `n` weeks from `from`. */
+function mondays(from: ISODate, n: number): ISODate[] {
+  return Array.from({length: n}, (_, i) => addDays(from, i * 7));
+}
+
+/**
+ * Shares `hours` out over weeks that already hold `given`, the emptiest
+ * first, so that they end up as even as they can be.
+ */
+export function spread(given: readonly number[], hours: number): number[] {
+  const sorted = [...given].sort((a, b) => a - b);
+  let sum = 0;
+  let level = 0;
+  for (const [i, g] of sorted.entries()) {
+    sum += g;
+    level = (sum + hours) / (i + 1);
+    if (i + 1 === sorted.length || level <= sorted[i + 1]) break;
+  }
+  return given.map(g => Math.max(0, level - g));
+}
+
+/**
+ * A task's hours by week. Sessions count in their week, done ones with the
+ * hours they took; what's left goes evenly to the weeks from `today`'s to
+ * `end`'s (all of it to this week once `end` has passed).
+ */
+function weeksOf(
+  item: Item,
+  sessions: readonly Allocation[],
+  end: ISODate | undefined,
+  today: ISODate,
+): {weeks: Map<ISODate, number>; left: number; undated: number} {
+  const thisWeek = startOfWeek(today, MONDAY);
+  const weeks = new Map<ISODate, number>();
+  const add = (week: ISODate, hours: number) =>
+    weeks.set(week, (weeks.get(week) ?? 0) + hours);
+  let planned = 0;
+  for (const s of sessions) {
+    if (s.done) {
+      if (s.date >= thisWeek)
+        add(startOfWeek(s.date, MONDAY), actualHours([s]));
+    } else if (!isItemDone(item) && s.date >= today) {
+      planned += s.plannedHours;
+      add(startOfWeek(s.date, MONDAY), s.plannedHours);
+    }
+  }
+  if (isItemDone(item)) return {weeks, left: 0, undated: 0};
+  const rest = Math.max(
+    0,
+    (item.estimateHours ?? 0) - actualHours([...sessions]) - planned,
+  );
+  const left = planned + rest;
+  if (!rest || !end) return {weeks, left, undated: rest};
+  const last = startOfWeek(end, MONDAY);
+  const open = mondays(
+    thisWeek,
+    Math.max(0, daysBetween(thisWeek, last) / 7) + 1,
+  );
+  spread(
+    open.map(w => weeks.get(w) ?? 0),
+    rest,
+  ).forEach((h, i) => add(open[i], h));
+  return {weeks, left, undated: 0};
+}
+
+/**
+ * The projects with something still to do, and the hours they need in each
+ * of `n` weeks from the Monday `from`.
+ */
+export function horizon(
+  data: Pick<AppData, 'projects' | 'items' | 'allocations'>,
+  today: ISODate,
+  from: ISODate,
+  n: number,
+): PlanRow[] {
+  const sessions = allocationsByItem(data);
+  const shown = mondays(from, n);
+  return data.projects.flatMap(project => {
+    const items = data.items.filter(i => i.projectId === project.id);
+    const open = items.filter(i => !isItemDone(i));
+    const ahead = project.dueDate !== undefined && project.dueDate >= today;
+    if (project.archived || (!open.length && !ahead)) return [];
+    const due = open
+      .filter(i => i.dueDate)
+      .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+    const end = project.dueDate ?? due.at(-1)?.dueDate;
+    const weeks = new Array<number>(n).fill(0);
+    let spent = 0;
+    let left = 0;
+    let undated = 0;
+    for (const item of items) {
+      const own = sessions.get(item.id) ?? [];
+      const needs = weeksOf(item, own, item.dueDate ?? end, today);
+      spent += actualHours(own);
+      left += needs.left;
+      undated += needs.undated;
+      shown.forEach((w, i) => (weeks[i] += needs.weeks.get(w) ?? 0));
+    }
+    return [
+      {
+        project,
+        start: startOf(project, today),
+        end,
+        spent,
+        left,
+        weeks,
+        due,
+        unestimated: open.filter(i => i.estimateHours === undefined).length,
+        undated,
+      },
+    ];
+  });
+}
+
+function startOf(project: Project, today: ISODate): ISODate {
+  const made = new Date(project.createdAt);
+  if (isNaN(made.getTime())) return today;
+  const day = toISODate(made);
+  return day < today ? day : today;
+}
+
+/**
+ * How many weeks a project is behind an even pace from its start to its end;
+ * 0 when it keeps up.
+ */
+export function weeksBehind(row: PlanRow, today: ISODate): number {
+  const {start, end, spent, left} = row;
+  if (!end || start >= today || !left) return 0;
+  const length = Math.max(1, daysBetween(start, end));
+  const gone = Math.min(1, daysBetween(start, today) / length);
+  const behind = (gone - spent / (spent + left)) * length;
+  return Math.max(0, Math.round(behind / 7));
+}
+
+/**
+ * The hours a week you usually spend on tasks: the average of the last
+ * PLAN_PACE_WEEKS full weeks, or of those since the first session. Unset
+ * with none.
+ */
+export function usualHours(
+  allocations: readonly Allocation[],
+  today: ISODate,
+): number | undefined {
+  const thisWeek = startOfWeek(today, MONDAY);
+  const from = addDays(thisWeek, -7 * PLAN_PACE_WEEKS);
+  const past = allocations.filter(
+    a => a.done && a.date >= from && a.date < thisWeek,
+  );
+  if (!past.length) return undefined;
+  const first = past.reduce((d, a) => (a.date < d ? a.date : d), thisWeek);
+  const n = daysBetween(startOfWeek(first, MONDAY), thisWeek) / 7;
+  return Math.round(actualHours(past) / n);
+}
+
+/** A week of the plan, over all the areas counted. */
+export interface PlanWeek {
+  start: ISODate;
+  /** In the areas' order. */
+  byArea: {area: Area; hours: number}[];
+  need: number;
+  /** The hours there are for it; unset while unknown. */
+  capacity?: number;
+  /** Hours over the capacity; 0 under half an hour. */
+  over: number;
+}
+
+export function planWeeks(
+  rows: readonly PlanRow[],
+  areas: readonly Area[],
+  from: ISODate,
+  n: number,
+  capacity: number | undefined,
+): PlanWeek[] {
+  return mondays(from, n).map((start, i) => {
+    const byArea = areas.map(area => ({
+      area,
+      hours: rows
+        .filter(r => r.project.areaId === area.id)
+        .reduce((sum, r) => sum + r.weeks[i], 0),
+    }));
+    const need = byArea.reduce((sum, a) => sum + a.hours, 0);
+    const over = capacity === undefined ? 0 : need - capacity;
+    return {start, byArea, need, capacity, over: over > 0.5 ? over : 0};
+  });
+}
+
+const hours = (x: number) => `${Math.round(x)}h`;
+
+/** What the plan comes to, in a sentence and what to add to it. */
+export function planSummary(
+  weeks: readonly PlanWeek[],
+  today: ISODate,
+  capacity: number | undefined,
+): {main: string; rest: string} {
+  const top = weeks.reduce((a, b) => (b.need > a.need ? b : a));
+  if (!top.need)
+    return {
+      main: 'No hours to plan yet.',
+      rest: 'Give tasks an estimate and a due date, and the weeks up to it fill up here.',
+    };
+  if (capacity === undefined)
+    return {
+      main: `The busiest week is ${shortDate(top.start)}, with ${hours(top.need)}.`,
+      rest: 'Your capacity shows once you’ve checked off sessions for a week: it’s what you usually spend.',
+    };
+  const over = weeks.filter(w => w.over);
+  if (!over.length)
+    return {
+      main: 'Your plans fit.',
+      rest: `The busiest week is ${shortDate(top.start)}, with ${hours(top.need)} of a ${hours(top.capacity!)} capacity.`,
+    };
+  const first = weeks.indexOf(over[0]);
+  let end = first;
+  while (weeks[end + 1]?.over) end++;
+  const run = weeks.slice(first, end + 1);
+  const later = over.slice(run.length);
+  const also =
+    later.length === 0
+      ? 'After that, everything fits.'
+      : later.length === 1
+        ? `The week of ${shortDate(later[0].start)} is too full as well, by ${hours(later[0].over)}.`
+        : `${later.length} later weeks are too full as well.`;
+  if (run.length === 1)
+    return {
+      main: `The week of ${shortDate(run[0].start)} needs ${hours(run[0].need)}. Its capacity is ${hours(run[0].capacity!)}.`,
+      rest: also,
+    };
+  const total = (f: (w: PlanWeek) => number) =>
+    run.reduce((sum, w) => sum + f(w), 0);
+  const until = shortDate(addDays(run.at(-1)!.start, 6));
+  const when =
+    run[0].start <= today
+      ? `Until ${until}`
+      : `From ${shortDate(run[0].start)} to ${until}`;
+  return {
+    main: `${when} your plans need ${hours(total(w => w.need) / run.length)} a week. Your capacity is ${hours(capacity)}.`,
+    rest: `That’s ${hours(total(w => w.over))} over in all. ${also}`,
+  };
+}

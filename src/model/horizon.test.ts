@@ -1,0 +1,208 @@
+import {create} from '@bufbuild/protobuf';
+import {describe, expect, it} from 'vitest';
+import * as pb from '../gen/dashboard/data_pb';
+import {
+  horizon,
+  planSummary,
+  planWeeks,
+  spread,
+  usualHours,
+  weeksBehind,
+} from './horizon';
+import {
+  ItemStatus,
+  emptyData,
+  type AppData,
+  type InitOf,
+  type Item,
+} from './types';
+
+// A Wednesday; its week starts on Monday 5 October.
+const TODAY = '2026-10-07';
+const WEEK = '2026-10-05';
+
+function item(id: string, extra: InitOf<typeof pb.ItemSchema> = {}): Item {
+  return create(pb.ItemSchema, {
+    id,
+    projectId: 'p',
+    title: id,
+    status: ItemStatus.TODO,
+    ...extra,
+  });
+}
+
+function alloc(
+  itemId: string,
+  date: string,
+  plannedHours: number,
+  extra: InitOf<typeof pb.AllocationSchema> = {},
+) {
+  return create(pb.AllocationSchema, {
+    id: `${itemId}-${date}`,
+    itemId,
+    date,
+    plannedHours,
+    ...extra,
+  });
+}
+
+function withItems(
+  items: Item[],
+  allocations: ReturnType<typeof alloc>[] = [],
+  project: InitOf<typeof pb.ProjectSchema> = {},
+): AppData {
+  const d = emptyData();
+  d.areas = [create(pb.AreaSchema, {id: 'a', name: 'Uni', color: '#fff'})];
+  d.projects = [
+    create(pb.ProjectSchema, {
+      id: 'p',
+      areaId: 'a',
+      name: 'OS',
+      createdAt: '2026-09-23T10:00:00.000Z',
+      ...project,
+    }),
+  ];
+  d.items = items;
+  d.allocations = allocations;
+  return d;
+}
+
+const rowOf = (d: AppData, n = 4) => horizon(d, TODAY, WEEK, n)[0];
+
+describe('sharing hours out over weeks', () => {
+  it('fills the emptiest first, up to an even level', () => {
+    expect(spread([0, 0, 0], 6)).toEqual([2, 2, 2]);
+    expect(spread([4, 0, 0], 2)).toEqual([0, 1, 1]);
+    expect(spread([4, 0, 1], 7)).toEqual([0, 4, 3]);
+    expect(spread([5], 3)).toEqual([3]);
+  });
+});
+
+describe('the long-term plan', () => {
+  it('spreads what a task still needs evenly up to its due date', () => {
+    const d = withItems([
+      item('lab', {estimateHours: 9, dueDate: '2026-10-22'}),
+    ]);
+    expect(rowOf(d)).toMatchObject({
+      left: 9,
+      weeks: [3, 3, 3, 0],
+      end: '2026-10-22',
+    });
+  });
+
+  it('counts planned sessions towards an even share, not on top of it', () => {
+    const d = withItems(
+      [item('lab', {estimateHours: 9, dueDate: '2026-10-22'})],
+      [alloc('lab', '2026-10-08', 3)],
+    );
+    expect(rowOf(d).weeks).toEqual([3, 3, 3, 0]);
+  });
+
+  it("counts this week's hours already spent, and leaves out missed sessions", () => {
+    const d = withItems(
+      [item('lab', {estimateHours: 9, dueDate: '2026-10-22'})],
+      [
+        alloc('lab', '2026-10-05', 1, {done: true, actualHours: 4}),
+        alloc('lab', '2026-10-06', 2),
+      ],
+    );
+    expect(rowOf(d)).toMatchObject({
+      spent: 4,
+      left: 5,
+      weeks: [4, 2.5, 2.5, 0],
+    });
+  });
+
+  it('puts overdue work in this week', () => {
+    const d = withItems([
+      item('late', {estimateHours: 2, dueDate: '2026-10-01'}),
+    ]);
+    expect(rowOf(d).weeks).toEqual([2, 0, 0, 0]);
+  });
+
+  it("falls back to the project's due date, and says what has no date or estimate", () => {
+    const tasks = [item('read', {estimateHours: 4}), item('someday')];
+    expect(rowOf(withItems(tasks, [], {dueDate: '2026-10-14'}))).toMatchObject({
+      weeks: [2, 2, 0, 0],
+      undated: 0,
+      unestimated: 1,
+    });
+    const none = rowOf(withItems(tasks));
+    expect(none).toMatchObject({weeks: [0, 0, 0, 0], left: 4, undated: 4});
+    expect(none.end).toBeUndefined();
+  });
+
+  it('counts sessions of a task with no estimate', () => {
+    const d = withItems([item('call')], [alloc('call', '2026-10-13', 1.5)]);
+    expect(rowOf(d)).toMatchObject({left: 1.5, weeks: [0, 1.5, 0, 0]});
+  });
+
+  it('shows weeks further on without moving their hours', () => {
+    const d = withItems([
+      item('lab', {estimateHours: 9, dueDate: '2026-10-22'}),
+    ]);
+    expect(horizon(d, TODAY, '2026-10-19', 2)[0].weeks).toEqual([3, 0]);
+  });
+
+  it('leaves out archived projects and those with nothing left to do', () => {
+    const done = item('done', {status: ItemStatus.DONE});
+    expect(horizon(withItems([done]), TODAY, WEEK, 4)).toEqual([]);
+    expect(
+      horizon(withItems([item('x')], [], {archived: true}), TODAY, WEEK, 4),
+    ).toEqual([]);
+    // Nothing in it yet, but it's due.
+    expect(
+      horizon(withItems([], [], {dueDate: '2026-11-01'}), TODAY, WEEK, 4),
+    ).toHaveLength(1);
+  });
+
+  it('says how far a project is behind an even pace', () => {
+    // Four weeks from 23 September to 21 October, two of them gone.
+    const lab = item('lab', {estimateHours: 8, dueDate: '2026-10-21'});
+    expect(weeksBehind(rowOf(withItems([lab])), TODAY)).toBe(2);
+    const half = [alloc('lab', '2026-09-30', 4, {done: true})];
+    expect(weeksBehind(rowOf(withItems([lab], half)), TODAY)).toBe(0);
+  });
+});
+
+describe('the capacity of a week', () => {
+  const done = {done: true};
+
+  it('is the average of the past weeks, from the first session on', () => {
+    expect(usualHours([], TODAY)).toBeUndefined();
+    const sessions = [
+      alloc('x', '2026-09-22', 10, done),
+      alloc('x', '2026-09-30', 8, done),
+      // Not this week's, nor sessions never done.
+      alloc('x', '2026-10-05', 30, done),
+      alloc('x', '2026-10-01', 30),
+    ];
+    expect(usualHours(sessions, TODAY)).toBe(9);
+    // Older than eight weeks: no longer counted.
+    expect(
+      usualHours([alloc('x', '2026-08-01', 50, done), ...sessions], TODAY),
+    ).toBe(9);
+  });
+
+  it('is compared with what the plans need, in words', () => {
+    const d = withItems([
+      item('lab', {estimateHours: 24, dueDate: '2026-10-14'}),
+      item('exam', {estimateHours: 8, dueDate: '2026-10-29'}),
+    ]);
+    const say = (capacity?: number) =>
+      planSummary(
+        planWeeks(horizon(d, TODAY, WEEK, 4), d.areas, WEEK, 4, capacity),
+        TODAY,
+        capacity,
+      );
+    expect(say(10)).toEqual({
+      main: 'Until 18 Oct your plans need 14h a week. Your capacity is 10h.',
+      rest: 'That’s 8h over in all. After that, everything fits.',
+    });
+    expect(say(20).main).toBe('Your plans fit.');
+    expect(say().main).toBe('The busiest week is 5 Oct, with 14h.');
+    expect(
+      planSummary(planWeeks([], d.areas, WEEK, 4, 10), TODAY, 10).main,
+    ).toBe('No hours to plan yet.');
+  });
+});

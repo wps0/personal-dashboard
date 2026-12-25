@@ -54,6 +54,7 @@ export interface Draft {
 }
 
 const HIDDEN_KEY = 'personal-dashboard/hidden-calendars';
+const PLAN_HIDDEN_KEY = 'personal-dashboard/plan-hidden-areas';
 const ALL_DAY_KEY = 'personal-dashboard/all-day-collapsed';
 const GROUPS_KEY = 'personal-dashboard/collapsed-groups';
 const DESCRIPTION_KEY = 'personal-dashboard/description-collapsed';
@@ -93,6 +94,8 @@ interface UiState {
   draft: Draft | null;
   /** Calendar layers switched off in the sidebar: 'events' or an area id. Per device. */
   hidden: string[];
+  /** Areas left out of the long-term plan's hours. Per device. */
+  planHidden: string[];
   /** The calendar's all-day row shows only a couple of items per day. Per device. */
   allDayCollapsed: boolean;
   /** The project description above the items is collapsed (narrow panels). Per device. */
@@ -119,6 +122,7 @@ interface UiState {
   setDraft(d: Draft | null): void;
   patchDraft(p: Partial<Draft>): void;
   toggleHidden(key: string): void;
+  togglePlanArea(areaId: string): void;
   setAllDayCollapsed(collapsed: boolean): void;
   setDescriptionCollapsed(collapsed: boolean): void;
   setWeekRollover(on: boolean): void;
@@ -131,6 +135,7 @@ export const useUi = create<UiState>()((set, get) => ({
   openGoogleKey: null,
   draft: null,
   hidden: loadList(HIDDEN_KEY),
+  planHidden: loadList(PLAN_HIDDEN_KEY),
   descriptionCollapsed: (() => {
     try {
       return localStorage.getItem(DESCRIPTION_KEY) === 'true';
@@ -187,6 +192,13 @@ export const useUi = create<UiState>()((set, get) => ({
       : [...get().hidden, key];
     set({hidden});
     save(HIDDEN_KEY, hidden);
+  },
+  togglePlanArea: areaId => {
+    const planHidden = get().planHidden.includes(areaId)
+      ? get().planHidden.filter(id => id !== areaId)
+      : [...get().planHidden, areaId];
+    set({planHidden});
+    save(PLAN_HIDDEN_KEY, planHidden);
   },
   setAllDayCollapsed: allDayCollapsed => {
     set({allDayCollapsed});

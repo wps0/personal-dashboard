@@ -18,7 +18,7 @@ See README.md for running and deploying it.
 | Storage (v1) | Browser storage (IndexedDB), as protobuf binary (see Data schema in 6). Settings → Data exports protobuf's JSON form (readable) or the protobuf binary (`.binpb`, exactly as stored and as on Drive); Import takes either, telling them apart by content (JSON starts with `{`), and upgrades older schema versions as it reads. |
 | Storage (v2) | ✅ IndexedDB stays the local copy on every device; Drive sync (4.3) keeps a protobuf file in the user's Google Drive in step with it (`drive.file` scope — the app sees only files it creates). |
 | Auth | Google sign-in (Google Identity Services token model, browser only, no refresh tokens) with an OAuth Client ID from a GCP project the user owns, in "testing" mode. It asks only for what's on: read-only Calendar access while the calendar is connected (4.1), and `drive.file` while Drive sync is on (4.3); each token carries just those. The access token lives in `sessionStorage` and expires after an hour (Reconnect). |
-| Devices | Desktop-first, phone usable. Below 640px: a header with the page's name, and the pages either as tabs along the bottom (Home, Week, Projects, Calendar, Work, with Settings at the top right; the default) or in a menu (☰) that opens a drawer listing all six, chosen in Settings → App for this device only (kept in localStorage, like the theme); toasts sit above the tabs; Home is Today, an agenda (3.0); the calendar opens in 3-day view when the default is Week; an event's card and the create card open as a sheet at the top of the screen, no taller than what the keyboard leaves visible (beside their block, the keyboard pushed them about and covered them); Settings rows stack, and the week journal is a list of days with tabs for the backlog and month notes (3.2); a project's tasks are a list (3.3). From 640px to 1024px Home scrolls: the calendar, then the planned sessions, projects and work cards at full length (beside the calendar, from 1024px, they share its height). Installable as an app (PWA; Settings → App), and usable offline after the first visit (a service worker caches the app's own files only, never API calls). |
+| Devices | Desktop-first, phone usable. Below 640px: a header with the page's name, and the pages either as tabs along the bottom (Home, Week, Plan, Projects, Calendar, Work, with Settings at the top right; the default) or in a menu (☰) that opens a drawer listing all seven, chosen in Settings → App for this device only (kept in localStorage, like the theme); toasts sit above the tabs; Home is Today, an agenda (3.0); the calendar opens in 3-day view when the default is Week; an event's card and the create card open as a sheet at the top of the screen, no taller than what the keyboard leaves visible (beside their block, the keyboard pushed them about and covered them); Settings rows stack, and the week journal is a list of days with tabs for the backlog and month notes (3.2); a project's tasks are a list (3.3). From 640px to 1024px Home scrolls: the calendar, then the planned sessions, projects and work cards at full length (beside the calendar, from 1024px, they share its height). Installable as an app (PWA; Settings → App), and usable offline after the first visit (a service worker caches the app's own files only, never API calls). |
 | Stack | React + TypeScript 6.0 + Vite, Tailwind CSS, dnd-kit (drag and drop), Zustand (state), Radix Popover. TypeScript stays on 6.0 (the last release with a JavaScript API) until ESLint's TypeScript support handles 7. |
 | Visual style | Dense, dark-first dev-tool look (Linear/Grafana-like): compact, monospace accents. |
 
@@ -719,6 +719,36 @@ count in the day's, week's and month's totals like a time slot of that length, b
   same bar; "edit ↗" opens the Work page.
 - Everything is undoable.
 
+### 3.11 Long-term plan (`#/plan`)
+
+The coming months: what each week needs against what you usually do, and when
+each project is due. Read-only.
+
+- **Rows.** A row per project with something left to do, by area. The bar's
+  height is the hours a week it needs, on one scale for all rows; under it are
+  its open tasks with a due date (exams as diamonds), which open the task.
+  Beside the name: the hours left, the weeks it is behind an even pace from
+  its creation to its end, and the tasks with no estimate.
+- **A week's hours.** Sessions count in their week, done ones with the hours
+  they took. The rest of a task's estimate goes to the weeks from this one to
+  its due date (else the project's), so that they are as even as they can be
+  with the sessions already there. Overdue work falls in this week. A task
+  with neither date is in no week; the row says how many hours that is.
+- **Capacity** is the hours a week you usually spend: the average of the last
+  8 full weeks, or since your first session. Not the free time of 3.2, which
+  is every hour not reserved. With nothing checked off yet there is none.
+- **The load strip**, pinned on top: each week's hours by area, the capacity
+  as a line, what's over it hatched. Weeks over capacity are tinted down
+  through the rows. The headline says it in words.
+- **Areas** can be left out of the hours, and of the capacity (kept on this
+  device); their rows are dimmed.
+- **A week** (`#/plan/<monday>`) opens in a panel: what's due, the hours by
+  project, and a link to the Week page.
+- Quarter, Semester (at first) or Year; the arrows and `j` / `k` move by four
+  weeks, never before this one.
+- **Phone**: the weeks as a list, each with its hours, capacity and what's
+  due, opening to its hours by project.
+
 ## 4. Integrations (v2)
 
 ### 4.1 Google Calendar (personal account only)
@@ -969,7 +999,7 @@ open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
 | `j` / `n`, `k` / `p` | Next / previous period: a day on Home, a week in the journal, the current view's period in the calendar |
 | `t` | Today |
 | `g` | Go to date (mini-month dialog) |
-| `1`–`6` | Home / Week (journal) / Projects / Calendar / Work / Settings |
+| `1`–`7` | Home / Week (journal) / Plan / Projects / Calendar / Work / Settings |
 | `h` / `l` | Previous / next tab, wrapping around (like vim's `gT` / `gt`) |
 | `d` / `x` / `w` / `m` | Calendar Day / 3 days / Week / Month (opens the calendar from other pages) |
 | `c` | Create an event at the next full hour. With a project open, focus its "new item" field instead. From the journal or settings, open the calendar with the draft. |

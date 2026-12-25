@@ -5,6 +5,7 @@
 import {
   BriefcaseBusiness,
   CalendarDays,
+  ChartNoAxesGantt,
   FolderKanban,
   House,
   NotebookPen,
@@ -20,10 +21,11 @@ export interface Page {
   icon: LucideIcon;
 }
 
-/** Keys 1–6 open them in this order. */
+/** Keys 1–7 open them in this order. */
 export const PAGES: readonly Page[] = [
   {route: {name: 'home'}, label: 'Home', icon: House},
   {route: {name: 'week'}, label: 'Week', icon: NotebookPen},
+  {route: {name: 'plan'}, label: 'Plan', icon: ChartNoAxesGantt},
   {route: {name: 'projects'}, label: 'Projects', icon: FolderKanban},
   {route: {name: 'calendar'}, label: 'Calendar', icon: CalendarDays},
   {route: {name: 'work'}, label: 'Work', icon: BriefcaseBusiness},
