@@ -143,6 +143,8 @@ export const TOAST_MS = 3000;
 export const TOAST_WITH_UNDO_MS = 6000;
 /** Changes Ctrl+Z can go back. */
 export const UNDO_STEPS = 50;
+/** A pause (ms) in typing after which Ctrl+Z goes back to it, not further. */
+export const UNDO_TYPING_PAUSE_MS = 30_000;
 
 // Saving and Drive sync (storage/autosave.ts, sync/setup.ts)
 

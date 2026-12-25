@@ -6,6 +6,7 @@ import {isReserved} from '../model/reserved';
 import {useToday} from '../hooks';
 import {href} from '../router';
 import {useStore} from '../store';
+import {withUndo} from '../toast';
 
 /**
  * The global adjustment, edited as a rule effective from today, and how a
@@ -13,7 +14,15 @@ import {useStore} from '../store';
  */
 export function CapacitySettings() {
   const rules = useStore(s => s.data.settings.capacityRules);
-  const change = useStore(s => s.changeCapacityRule);
+  const adjust = (hours: number) =>
+    withUndo(
+      'Global adjustment changed',
+      () =>
+        useStore
+          .getState()
+          .changeCapacityRule({adjustment: rule.adjustment + hours}),
+      {quiet: true},
+    );
   // The reserved time on the calendar, by name (each name once).
   const reserved = useStore(s =>
     [
@@ -61,7 +70,7 @@ export function CapacitySettings() {
         <button
           className="icon-btn"
           aria-label="Decrease"
-          onClick={() => change({adjustment: rule.adjustment - 0.5})}
+          onClick={() => adjust(-0.5)}
         >
           <Minus size={14} />
         </button>
@@ -72,7 +81,7 @@ export function CapacitySettings() {
         <button
           className="icon-btn"
           aria-label="Increase"
-          onClick={() => change({adjustment: rule.adjustment + 0.5})}
+          onClick={() => adjust(0.5)}
         >
           <Plus size={14} />
         </button>

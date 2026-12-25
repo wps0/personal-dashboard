@@ -1,4 +1,9 @@
-import {TOAST_MS, TOAST_WITH_UNDO_MS, UNDO_STEPS} from './config';
+import {
+  TOAST_MS,
+  TOAST_WITH_UNDO_MS,
+  UNDO_STEPS,
+  UNDO_TYPING_PAUSE_MS,
+} from './config';
 import {create} from 'zustand';
 import type {AppData} from './model/types';
 import {useStore} from './store';
@@ -42,6 +47,8 @@ export interface Step {
   message: string;
   before: AppData;
   after: AppData;
+  /** For text: the field it was typed in, and when. */
+  typed?: {field: string; at: number};
 }
 
 const history: Step[] = [];
@@ -98,20 +105,27 @@ function restore(step: Step): boolean {
 /**
  * Runs a change and makes it undoable, with Ctrl+Z or the toast's Undo button.
  * `quiet` records it without a toast, for frequent direct manipulation (drag,
- * resize, ticking off) where the result is already visible.
+ * resize, ticking off) where the result is already visible. `field` is for
+ * text saved as it's typed, and names the field: what's typed there in one go
+ * is one quiet step, and the undo bar doesn't come up meanwhile.
  */
 export function withUndo(
   message: string,
   change: () => void,
-  {quiet = false} = {},
+  {quiet = false, field}: {quiet?: boolean; field?: string} = {},
 ) {
   const before = useStore.getState().data;
   change();
   const after = useStore.getState().data;
   if (before === after) return;
-  const step = {message, before, after};
+  const typed = field ? {field, at: Date.now()} : undefined;
+  const last = history.at(-1);
+  const goesOn = typed && last?.after === before && continues(typed, last);
+  if (goesOn) history.pop();
+  const step = {...(goesOn ? last : {message, before}), after, typed};
   history.push(step);
   if (history.length > UNDO_STEPS) history.shift();
+  if (field) return;
   useLastStep.setState({step});
   if (quiet) return;
   useToasts.getState().push({
@@ -120,6 +134,13 @@ export function withUndo(
     // The toast undoes its own step, which must still be the latest one.
     action: {label: 'Undo', run: () => undoStep(step)},
   });
+}
+
+/** Whether typing goes on from `last`: in the same field, without a long pause. */
+function continues({field, at}: NonNullable<Step['typed']>, last: Step) {
+  return (
+    last.typed?.field === field && at - last.typed.at < UNDO_TYPING_PAUSE_MS
+  );
 }
 
 /** For tests. */

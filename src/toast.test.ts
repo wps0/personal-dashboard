@@ -1,4 +1,5 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {UNDO_TYPING_PAUSE_MS} from './config';
 import {emptyData} from './model/types';
 import {useStore} from './store';
 import {
@@ -65,6 +66,55 @@ describe('undo history', () => {
       .toasts.find(t => t.message === 'b')!
       .action!.run();
     expect(titles()).toEqual(['A']);
+  });
+});
+
+describe('text saved as it’s typed', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', {setTimeout: () => 0});
+    vi.useFakeTimers({now: 0});
+    useStore.getState().replaceAll(emptyData());
+    useToasts.setState({toasts: []});
+    clearHistory();
+  });
+  afterEach(() => vi.useRealTimers());
+  const DAY = '2026-10-12';
+  const note = () => useStore.getState().data.dayNotes[DAY] ?? '';
+  const type = (text: string, field = 'note') =>
+    withUndo('Note changed', () => useStore.getState().setDayNote(DAY, text), {
+      field,
+    });
+
+  it('is one step for what’s typed in one go, and keeps earlier steps', () => {
+    withUndo('a', () => add('A'));
+    type('Buy');
+    type('Buy milk');
+    undoLast();
+    expect(note()).toBe('');
+    undoLast();
+    expect(titles()).toEqual([]);
+  });
+
+  it('is a new step after a pause, another change or in another field', () => {
+    type('one');
+    vi.advanceTimersByTime(UNDO_TYPING_PAUSE_MS);
+    type('two');
+    withUndo('a', () => add('A'));
+    type('three');
+    type('four', 'elsewhere');
+    const back = () => {
+      undoLast();
+      return note();
+    };
+    expect([back(), back()]).toEqual(['three', 'two']);
+    expect(titles()).toEqual(['A']);
+    expect([back(), back(), back()]).toEqual(['two', 'one', '']);
+  });
+
+  it('doesn’t bring up a toast or the undo bar', () => {
+    type('Buy');
+    expect(useToasts.getState().toasts).toEqual([]);
+    expect(useLastStep.getState().step).toBeNull();
   });
 });
 

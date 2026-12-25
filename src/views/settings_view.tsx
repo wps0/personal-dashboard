@@ -8,6 +8,7 @@ import {sampleData} from '../model/sample';
 import {CalendarView, emptyData, Weekday} from '../model/types';
 import {downloadBinary, downloadJson, importFile} from '../storage/storage';
 import {useData, useStore} from '../store';
+import {withUndo} from '../toast';
 import {useGoogle} from '../google/auth';
 import {CapacitySettings} from './capacity_settings';
 import {DriveSyncSettings} from '../components/drive_sync_settings';
@@ -47,6 +48,14 @@ function everywhere() {
     : '';
 }
 
+/** Changes a setting, as a quiet undo step. */
+function change(
+  what: string,
+  set: (store: ReturnType<typeof useStore.getState>) => void,
+) {
+  withUndo(`${what} changed`, () => set(useStore.getState()), {quiet: true});
+}
+
 export function SettingsView() {
   const data = useData();
   const {addArea, replaceAll} = useStore.getState();
@@ -82,7 +91,9 @@ export function SettingsView() {
             <Select
               value={String(data.settings.defaultEventMinutes)}
               onChange={v =>
-                useStore.getState().setDefaultEventMinutes(Number(v))
+                change('Default event length', s =>
+                  s.setDefaultEventMinutes(Number(v)),
+                )
               }
               options={EVENT_LENGTHS}
               className="w-36"
@@ -96,7 +107,9 @@ export function SettingsView() {
             <span className="w-full sm:w-48">Default view</span>
             <Select
               value={data.settings.defaultCalendarView}
-              onChange={v => useStore.getState().setDefaultCalendarView(v)}
+              onChange={v =>
+                change('Default view', s => s.setDefaultCalendarView(v))
+              }
               options={CAL_VIEW_OPTIONS}
               className="w-36"
               ariaLabel="Default calendar view"
@@ -111,7 +124,7 @@ export function SettingsView() {
             {/* Unset means Sunday. */}
             <Select<Weekday>
               value={data.settings.weekStart || Weekday.SUNDAY}
-              onChange={v => useStore.getState().setWeekStart(v)}
+              onChange={v => change('Week start', s => s.setWeekStart(v))}
               options={WEEK_STARTS}
               className="w-36"
               ariaLabel="First day of the week"
@@ -174,7 +187,9 @@ export function SettingsView() {
             className="mt-2 flex gap-2"
             onSubmit={e => {
               e.preventDefault();
-              if (newArea.trim()) addArea(newArea.trim());
+              const name = newArea.trim();
+              if (name)
+                withUndo(`Added “${name}”`, () => addArea(name), {quiet: true});
               setNewArea('');
             }}
           >
@@ -258,7 +273,6 @@ export function SettingsView() {
 function WorkSettings() {
   const target = useStore(s => s.data.settings.workTarget);
   const label = useStore(s => s.data.settings.workLabel);
-  const {setWorkSettings} = useStore.getState();
   return (
     <div className="space-y-2">
       <label className="flex items-center gap-2">
@@ -267,7 +281,11 @@ function WorkSettings() {
           value={target || undefined}
           optional
           placeholder="none"
-          onChange={h => setWorkSettings({workTarget: h ?? 0})}
+          onChange={h =>
+            change('Weekly target', s =>
+              s.setWorkSettings({workTarget: h ?? 0}),
+            )
+          }
           className="field w-16"
         />
         <span className="text-dim">for weeks without their own</span>
@@ -278,7 +296,13 @@ function WorkSettings() {
           value={label}
           placeholder={DEFAULT_WORK_LABEL}
           aria-label="Planned work label"
-          onCommit={v => setWorkSettings({workLabel: v.trim()})}
+          onCommit={v =>
+            withUndo(
+              'Work label changed',
+              () => useStore.getState().setWorkSettings({workLabel: v.trim()}),
+              {field: 'work label'},
+            )
+          }
           className="field w-40"
         />
       </label>

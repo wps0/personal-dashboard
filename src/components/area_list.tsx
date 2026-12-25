@@ -13,6 +13,7 @@ import {deleteArea, moveArea} from '../actions';
 import {ghostUnderPointer, suppressClicks, useDragSensors} from '../dnd';
 import {AREA_COLORS, type Area, type Project} from '../model/types';
 import {useStore} from '../store';
+import {withUndo} from '../toast';
 import {InlineText} from './inline_text';
 
 /**
@@ -98,7 +99,12 @@ function AreaRow({
   lifted: boolean;
   lands: 'before' | 'after' | null;
 }) {
-  const {updateArea} = useStore.getState();
+  const change = (patch: Partial<Area>) =>
+    withUndo(
+      `“${area.name}” changed`,
+      () => useStore.getState().updateArea(area.id, patch),
+      {quiet: true},
+    );
   const {setNodeRef: dropRef} = useDroppable({id: area.id, data: {index}});
   const {setNodeRef: dragRef, listeners} = useDraggable({
     id: area.id,
@@ -132,7 +138,7 @@ function AreaRow({
           <button
             key={c}
             aria-label={`Color ${c}`}
-            onClick={() => updateArea(area.id, {color: c})}
+            onClick={() => change({color: c})}
             className={`h-3.5 w-3.5 rounded-full ${area.color === c ? 'ring-2 ring-fg' : 'opacity-50 hover:opacity-100'}`}
             style={{background: c}}
           />
@@ -140,7 +146,7 @@ function AreaRow({
       </div>
       <InlineText
         value={area.name}
-        onChange={name => updateArea(area.id, {name})}
+        onChange={name => change({name})}
         className="min-w-0 flex-1"
       />
       <span className="tabular-nums text-[11px] text-dim">

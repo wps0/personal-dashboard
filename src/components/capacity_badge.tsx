@@ -1,11 +1,11 @@
 import {Minus, Plus, RotateCcw} from 'lucide-react';
 import {memo, useState} from 'react';
+import {changeDayCapacity} from '../actions';
 import {fmtDuration} from '../format';
 import type {CapacityInfo} from '../model/capacity';
 import {formatLong} from '../model/dates';
 import type {ISODate} from '../model/types';
 import {href} from '../router';
-import {useStore} from '../store';
 import {HoursInput} from './hours_input';
 import {CapacityBar} from './phone/parts';
 import {Popover, PopoverContent, PopoverTrigger} from './ui/popover';
@@ -83,9 +83,7 @@ function CapacityBadgeImpl({
                   className="icon-btn h-5 w-5"
                   aria-label="Less"
                   onClick={() =>
-                    useStore
-                      .getState()
-                      .setDayCapacity(date, {delta: info.delta - 0.5})
+                    changeDayCapacity(date, {delta: info.delta - 0.5})
                   }
                 >
                   <Minus size={12} />
@@ -95,9 +93,7 @@ function CapacityBadgeImpl({
                   className="icon-btn h-5 w-5"
                   aria-label="More"
                   onClick={() =>
-                    useStore
-                      .getState()
-                      .setDayCapacity(date, {delta: info.delta + 0.5})
+                    changeDayCapacity(date, {delta: info.delta + 0.5})
                   }
                 >
                   <Plus size={12} />
@@ -130,9 +126,7 @@ function CapacityBadgeImpl({
                 <HoursInput
                   optional
                   value={info.override}
-                  onChange={override =>
-                    useStore.getState().setDayCapacity(date, {override})
-                  }
+                  onChange={override => changeDayCapacity(date, {override})}
                   className="field w-16"
                 />
               </span>
@@ -148,7 +142,7 @@ function CapacityBadgeImpl({
               {(info.delta !== 0 || info.override != null) && (
                 <button
                   className="btn h-6"
-                  onClick={() => useStore.getState().setDayCapacity(date, null)}
+                  onClick={() => changeDayCapacity(date, null)}
                 >
                   <RotateCcw size={12} /> reset day
                 </button>

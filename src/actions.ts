@@ -14,7 +14,13 @@ import {
 } from './model/types';
 import * as pb from './gen/dashboard/data_pb';
 import {fmtDuration, fmtWorkSpan} from './format';
-import {addDays, formatMedium, shortDate, todayISO} from './model/dates';
+import {
+  addDays,
+  formatMedium,
+  monthName,
+  shortDate,
+  todayISO,
+} from './model/dates';
 import {isPick, lastDay} from './model/picks';
 import {
   changeEvent,
@@ -510,6 +516,91 @@ export function setProjectDates(
       ? `“${project.name}” starts on ${shortDate(startDate)}`
       : `“${project.name}” is due on ${shortDate(dueDate!)}`,
     () => s().updateProject(project.id, dates),
+  );
+}
+
+/** Changes a project's fields. Quiet: the change shows where it was made. */
+export function changeProject(
+  project: Project,
+  patch: Partial<Omit<Project, 'id'>>,
+) {
+  withUndo(
+    `“${project.name}” changed`,
+    () => s().updateProject(project.id, patch),
+    {quiet: true},
+  );
+}
+
+/** Adds a project to an area; returns its id. */
+export function addProject(areaId: string, name: string): string {
+  let id = '';
+  const add = () => {
+    id = s().addProject(areaId, name);
+  };
+  withUndo(`Added “${name}”`, add, {quiet: true});
+  return id;
+}
+
+/** Adds tasks to a project, in one undo step. */
+export function addTasks(projectId: string, items: ItemInit[]) {
+  withUndo(
+    items.length === 1
+      ? `Added “${items[0].title}”`
+      : `Added ${items.length} tasks`,
+    () => void s().addItems(projectId, items),
+    {quiet: true},
+  );
+}
+
+/** A task's title or notes, saved as they're typed. */
+export function typeInItem(
+  item: Item,
+  patch: Pick<Partial<Item>, 'title' | 'notes'>,
+) {
+  const what = 'title' in patch ? 'title' : 'notes';
+  withUndo(
+    `“${item.title}”: ${what} changed`,
+    () => s().updateItem(item.id, patch),
+    {field: `${what} ${item.id}`},
+  );
+}
+
+/** A project's description, saved as it's typed. */
+export function typeDescription(project: Project, overviewDoc: string) {
+  withUndo(
+    `Description of “${project.name}” changed`,
+    () => s().updateProject(project.id, {overviewDoc}),
+    {field: `description ${project.id}`},
+  );
+}
+
+/** A day's note, saved as it's typed. */
+export function typeDayNote(date: ISODate, text: string) {
+  withUndo(
+    `Note for ${shortDate(date)} changed`,
+    () => s().setDayNote(date, text),
+    {field: `note ${date}`},
+  );
+}
+
+/** A month's notes (`YYYY-MM`), saved as they're typed. */
+export function typeMonthNote(month: string, text: string) {
+  withUndo(
+    `Notes for ${monthName(month)} changed`,
+    () => s().setMonthNote(month, text),
+    {field: `note ${month}`},
+  );
+}
+
+/** Changes a day's own capacity; `null` resets it. */
+export function changeDayCapacity(
+  date: ISODate,
+  patch: {delta?: number; override?: number} | null,
+) {
+  withUndo(
+    `Capacity on ${shortDate(date)} changed`,
+    () => s().setDayCapacity(date, patch),
+    {quiet: true},
   );
 }
 

@@ -62,6 +62,8 @@ import {
   planSession,
   removeSession,
   toggleSession,
+  typeDayNote,
+  typeMonthNote,
   updateSession,
 } from '../actions';
 import {blockKeys} from '../keyboard';
@@ -416,7 +418,7 @@ function DayNote({date}: {date: ISODate}) {
       className="scroll-thin min-h-12 w-full flex-1 resize-none px-2 py-1 text-[12px] placeholder:text-dim/40"
       placeholder="notes…"
       value={note}
-      onCommit={text => useStore.getState().setDayNote(date, text)}
+      onCommit={text => typeDayNote(date, text)}
     />
   );
 }
@@ -761,7 +763,7 @@ function MonthNote({month}: {month: string}) {
       className="scroll-thin w-full flex-1 resize-none px-2 py-1 text-[12px] placeholder:text-dim/40"
       placeholder={`Notes and goals for ${monthName(month)}…`}
       value={note}
-      onCommit={text => useStore.getState().setMonthNote(month, text)}
+      onCommit={text => typeMonthNote(month, text)}
     />
   );
 }
