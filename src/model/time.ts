@@ -21,6 +21,11 @@ export function endMinutes(end: string): number {
   return end === MIDNIGHT_END ? 24 * 60 : toMinutes(end);
 }
 
+/** Whether a time range ends after midnight: its end isn't after its start. */
+export function endsNextDay(range: {start: string; end: string}): boolean {
+  return endMinutes(range.end) <= toMinutes(range.start);
+}
+
 /** An end time as shown: "00:00" for the day's end, stored as 23:59. */
 export function showEnd(end: string): string {
   return end === MIDNIGHT_END ? '00:00' : end;
@@ -66,8 +71,11 @@ export function moveStartOvernight(
   start: string,
 ): {start: string; end: string} {
   const day = 24 * 60;
-  const len = (toMinutes(range.end) - toMinutes(range.start) + day) % day || 15;
-  return {start, end: fromMinutes((toMinutes(start) + len) % day)};
+  const diff = endMinutes(range.end) - toMinutes(range.start);
+  // It stays under a day long.
+  const len = diff === day ? day - 15 : (diff + day) % day || 15;
+  const end = toMinutes(start) + len;
+  return {start, end: fromMinutes(end > day ? end - day : end)};
 }
 
 export function snap(min: number, step = 15): number {

@@ -22,6 +22,8 @@ import {withUndo} from '../toast';
 import {formatLong, shortDate} from '../model/dates';
 import {
   endMinutes,
+  endsNextDay,
+  MIDNIGHT_END,
   moveStart,
   moveStartOvernight,
   showEnd,
@@ -79,7 +81,7 @@ function WhenFieldsImpl({
   /** Reserved time may end after midnight: an end before the start. */
   overnight?: boolean;
 }) {
-  const nextDay = overnight && toMinutes(value.end) <= toMinutes(value.start);
+  const nextDay = overnight && endsNextDay(value);
   return (
     <div className="flex gap-3">
       <Clock size={16} className="mt-1.5 shrink-0 text-dim" />
@@ -199,10 +201,12 @@ function patchWhen(p: Partial<When>) {
 let lastTaskProject: string | undefined;
 
 /** Starts a draft in `mode`, with what that mode needs. */
-function switchMode(draft: Draft, mode: DraftMode): Partial<Draft> {
+export function switchMode(draft: Draft, mode: DraftMode): Partial<Draft> {
   const p: Partial<Draft> = {mode};
   // Time blocks and reserved time always have a time.
   if (!DRAFT_MODES[mode].allDay) p.allDay = false;
+  // Only reserved time runs past midnight.
+  if (mode !== 'reserved' && endsNextDay(draft)) p.end = MIDNIGHT_END;
   if (mode === 'task' && !draft.projectId) {
     const open = useStore.getState().data.projects.filter(x => !x.archived);
     p.projectId = open.some(x => x.id === lastTaskProject)
@@ -213,10 +217,10 @@ function switchMode(draft: Draft, mode: DraftMode): Partial<Draft> {
 }
 
 /** Creates what the draft describes; false if something is missing. */
-function saveDraft(draft: Draft): boolean {
+export function saveDraft(draft: Draft): boolean {
   const {date, start, end, allDay} = draft;
   const store = useStore.getState();
-  const hours = (toMinutes(end) - toMinutes(start)) / 60;
+  const hours = (endMinutes(end) - toMinutes(start)) / 60;
   switch (draft.mode) {
     case 'reserved': {
       const {recurrence} = draft;
@@ -433,11 +437,13 @@ type EntryType = 'event' | 'block' | 'task' | 'reserved';
 const ENTRY_TYPES: EntryType[] = ['event', 'block', 'task', 'reserved'];
 
 /** Why the event shown as `e` can't become `t`; undefined if it can. */
-function cantBecome(e: CalendarEvent, t: EntryType): string | undefined {
+export function cantBecome(e: CalendarEvent, t: EntryType): string | undefined {
   if ((t === 'reserved' || t === 'block') && e.allDay)
     return `${t === 'reserved' ? 'Reserved time' : 'A time block'} needs a time: set one first.`;
   if ((t === 'block' || t === 'task') && !canBeSession(e))
     return 'It runs past midnight, so it can’t be planned time.';
+  if (t === 'event' && !e.allDay && endsNextDay(e))
+    return 'It runs past midnight, so it can’t be an event.';
   return undefined;
 }
 
@@ -575,8 +581,7 @@ function EventView({
   event: CalendarEvent;
   reserved: boolean;
 }) {
-  const overnight =
-    !event.allDay && endMinutes(event.end) <= toMinutes(event.start);
+  const overnight = !event.allDay && endsNextDay(event);
   const when = event.allDay
     ? formatLong(event.date)
     : `${formatLong(event.date)} · ${event.start} – ${showEnd(event.end)}${overnight ? ' (the next day)' : ''}`;
