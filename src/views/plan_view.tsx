@@ -3,7 +3,7 @@
  * your capacity, and when each project is due. `#/plan/<monday>` opens a week.
  */
 
-import {ChevronLeft, ChevronRight, X} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Menu, X} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {setProjectDates} from '../actions';
 import {CapacityNote, WeekCapacity} from '../components/capacity_note';
@@ -25,7 +25,7 @@ import {
   PLAN_WAIT_ROWS,
   PLAN_WEEKS,
 } from '../config';
-import {useLookups, useMediaQuery, useToday} from '../hooks';
+import {useLookups, useMediaQuery, useSidebarShown, useToday} from '../hooks';
 import {useNavTarget} from '../keyboard';
 import {
   MONDAY,
@@ -141,9 +141,21 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
     length,
     moving,
   );
+  // Beside the plan, the sidebar always shows a week, so that opening one
+  // moves nothing. Hidden, or with no room for it, a week opens over the plan.
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const [shown, toggleShown] = useSidebarShown('plan');
+  const beside = wide && shown;
   const opened = weeks.findIndex(w => w.start === open);
+  const inPanel = opened < 0 && beside ? 0 : opened;
+  const close = () => navigate({name: 'plan'});
+  const toggleSidebar = () => {
+    if (wide && (beside || opened < 0)) toggleShown();
+    if (inPanel >= 0) close();
+    else if (!wide) navigate({name: 'plan', week: from});
+  };
   return (
-    <div className="flex h-full">
+    <div className="relative flex h-full overflow-hidden">
       <div className="scroll-thin min-w-0 flex-1 overflow-y-auto px-6 pb-10">
         <div className="flex items-start gap-6 pt-4">
           <div className="min-w-0 flex-1">
@@ -186,6 +198,17 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
                   </button>
                 ))}
               </div>
+              <button
+                className="icon-btn ml-2"
+                onClick={toggleSidebar}
+                aria-label={
+                  inPanel >= 0 ? 'Hide the sidebar' : 'Show the sidebar'
+                }
+                aria-expanded={inPanel >= 0}
+                title={inPanel >= 0 ? 'Hide the sidebar' : 'Show the sidebar'}
+              >
+                <Menu size={18} />
+              </button>
             </div>
             <PlanKey />
           </div>
@@ -194,16 +217,17 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
           rows={rows}
           weeks={weeks}
           today={today}
-          open={open}
+          open={weeks[inPanel]?.start}
           onMoving={setMoving}
         />
       </div>
-      {opened >= 0 && (
+      {inPanel >= 0 && (
         <WeekPanel
-          week={weeks[opened]}
-          index={opened}
+          week={weeks[inPanel]}
+          index={inPanel}
           rows={counted}
           capacity={capacity}
+          onClose={beside ? undefined : close}
         />
       )}
     </div>
@@ -215,30 +239,37 @@ function WeekPanel({
   index,
   rows,
   capacity,
+  onClose,
 }: {
   week: PlanWeek;
   index: number;
   rows: PlanRow[];
   /** Of weeks without their own. */
   capacity?: number;
+  /** Set when it's over the plan, not beside it. */
+  onClose?(): void;
 }) {
   const areas = useLookups();
   const openItem = useUi(s => s.openItem);
   const due = dueIn(rows, week, addDays(week.start, 7));
   const needs = busiest(rows, index);
   return (
-    <aside className="scroll-thin w-80 shrink-0 overflow-y-auto border-l border-line bg-panel px-5 py-6">
+    <aside
+      className={`scroll-thin w-80 shrink-0 overflow-y-auto border-l border-line bg-panel px-5 py-6 ${onClose ? 'absolute inset-y-0 right-0 z-30 shadow-2xl' : ''}`}
+    >
       <div className="flex items-start">
         <h2 className="flex-1 text-[18px] leading-tight font-semibold text-strong">
           {weekRange(week.start)}
         </h2>
-        <button
-          className="icon-btn -mt-1"
-          aria-label="Close"
-          onClick={() => navigate({name: 'plan'})}
-        >
-          <X size={16} />
-        </button>
+        {onClose && (
+          <button
+            className="icon-btn -mt-1"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
       <p className="mt-1 text-[14px] text-fg">
         Your plans need <b className="text-strong">{wholeHours(week.need)}</b>
