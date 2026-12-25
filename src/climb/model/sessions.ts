@@ -168,7 +168,7 @@ export function updateClimb(
   data: ClimbData,
   id: string,
   patch: Partial<
-    Pick<Climb, 'grade' | 'tries' | 'colourId' | 'name' | 'comment'>
+    Pick<Climb, 'at' | 'grade' | 'tries' | 'colourId' | 'name' | 'comment'>
   >,
 ): ClimbData {
   return withClimb(data, id, c => ({...c, ...patch}));

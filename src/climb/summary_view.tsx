@@ -1,11 +1,16 @@
-import {timestampFromDate, timestampMs} from '@bufbuild/protobuf/wkt';
-import {Pencil, Trash2, Trophy, Zap} from 'lucide-react';
+import {
+  timestampDate,
+  timestampFromDate,
+  timestampMs,
+} from '@bufbuild/protobuf/wkt';
+import {Pencil, Plus, Trash2, Trophy, Undo2, Zap} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
 import {NowVsPast, num, Tile, trendOf} from './charts';
 import {ClimbSheet} from './climb_sheet';
+import {LogPanel, loggedText} from './log_panel';
 import {settingsOf, type Climb, type Place, type Session} from './model/data';
 import {addDays, atTime, shortDate} from './model/dates';
-import {buttons, labelOf, systemOf, scale} from './model/grades';
+import {buttons, gradeOf, labelOf, systemOf, scale} from './model/grades';
 import {placeById} from './model/places';
 import {
   dayOf,
@@ -13,6 +18,7 @@ import {
   editSession,
   formatLength,
   lengthOf,
+  logClimb,
   sessionById,
   setNotes,
   timeOf,
@@ -21,7 +27,7 @@ import {
 import {firsts, sessionStats, type Scope} from './model/stats';
 import {CLIMB_COMPARE_DAYS} from '../config';
 import {href, navigate} from './router';
-import {change, useClimb} from './store';
+import {change, undo, useClimb} from './store';
 import {
   BLOCK,
   IN_BLOCK,
@@ -41,6 +47,7 @@ export function SummaryView({id}: {id: string}) {
   const [scope, setScope] = useState<Scope>('all');
   const [editing, setEditing] = useState<string>();
   const [editingSession, setEditingSession] = useState(false);
+  const [adding, setAdding] = useState(false);
   const session = sessionById(data, id);
   if (!session)
     return (
@@ -179,7 +186,18 @@ export function SummaryView({id}: {id: string}) {
           />
         </div>
       </Section>
-      <Section title="Climbs">
+      <Section
+        title="Climbs"
+        more={
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="flex items-center gap-1 text-[14px] text-accent"
+          >
+            <Plus size={15} aria-hidden /> climbs
+          </button>
+        }
+      >
         <Timeline session={session} place={place} onOpen={setEditing} />
       </Section>
       <Section title="Notes">
@@ -218,6 +236,9 @@ export function SummaryView({id}: {id: string}) {
           onClose={() => setEditing(undefined)}
         />
       )}
+      {adding && (
+        <AddClimbs session={session} onClose={() => setAdding(false)} />
+      )}
       {editingSession && (
         <SessionSheet
           session={session}
@@ -228,6 +249,72 @@ export function SummaryView({id}: {id: string}) {
         />
       )}
     </SubScreen>
+  );
+}
+
+/**
+ * Climbs forgotten during the session, logged like then. They go in when it
+ * finished; a climb's own time can be set in its editor.
+ */
+function AddClimbs({session, onClose}: {session: Session; onClose(): void}) {
+  const settings = useClimb(s => settingsOf(s.data));
+  // How many there were, to offer Undo only for those added here.
+  const [before] = useState(session.climbs.length);
+  const added = session.climbs.length - before;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const log = (grade: string, tries: number) => {
+    const at = session.end ? timestampDate(session.end) : new Date();
+    change(
+      d =>
+        logClimb(
+          d,
+          session.id,
+          gradeOf(systemOf(settings), grade),
+          tries,
+          at,
+        )[0],
+      loggedText(grade, tries),
+    );
+  };
+  return (
+    <div
+      className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-label="Add climbs"
+        className="max-h-full overflow-y-auto rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl"
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+        <div className="mb-3 flex h-10 items-center">
+          <h2 className="flex-1 text-[17px] font-semibold text-strong">
+            {added > 0 ? `${added} added` : 'Add climbs'}
+          </h2>
+          {added > 0 && (
+            <button
+              type="button"
+              onClick={undo}
+              className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] text-accent"
+            >
+              <Undo2 size={16} aria-hidden /> Undo
+            </button>
+          )}
+        </div>
+        <LogPanel settings={settings} climbs={session.climbs} onLog={log} />
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
+        >
+          Done
+        </button>
+      </div>
+    </div>
   );
 }
 
