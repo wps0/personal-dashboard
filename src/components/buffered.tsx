@@ -36,6 +36,17 @@ function useBuffered(
     if (pending.current === null) setText(value);
   }, [value]);
   useEffect(() => flush, [flush]);
+  // The page is closing: hand over what's typed before autosave (which listens
+  // to the same events) saves.
+  useEffect(() => {
+    const options = {capture: true};
+    document.addEventListener('visibilitychange', flush, options);
+    window.addEventListener('pagehide', flush, options);
+    return () => {
+      document.removeEventListener('visibilitychange', flush, options);
+      window.removeEventListener('pagehide', flush, options);
+    };
+  }, [flush]);
 
   const change = (v: string) => {
     setText(v);

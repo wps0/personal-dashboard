@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import {createStore, get} from 'idb-keyval';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {LocalStore, readFile} from './local_store';
 
 const text = new TextEncoder();
@@ -24,6 +24,27 @@ describe('LocalStore', () => {
     await store.save('hello');
     expect(await store.load()).toBe('hello');
     expect(await get('app/data')).toBeUndefined();
+  });
+
+  it('commits a save at once, as the page may be closing', async () => {
+    const commit = vi.spyOn(IDBTransaction.prototype, 'commit');
+    const store = stringStore();
+    await store.save('last words');
+    expect(commit).toHaveBeenCalledOnce();
+    expect(await store.load()).toBe('last words');
+    await store.reset();
+  });
+
+  it('uses idb-keyval’s own store if it’s given none', async () => {
+    const store = new LocalStore<string>({
+      key: 'app/default',
+      baseKey: 'app/default-base',
+      read: b => new TextDecoder().decode(b),
+      write: bytes,
+    });
+    await store.save('hello');
+    expect(await store.load()).toBe('hello');
+    expect(await get('app/default')).toEqual(bytes('hello'));
   });
 
   it('saves the data with its sync base, and clears them', async () => {
