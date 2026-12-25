@@ -4,6 +4,7 @@ import {useState, type ReactNode} from 'react';
 import {NowVsPast, num, Tile, trendOf} from './charts';
 import {ClimbSheet} from './climb_sheet';
 import {LogPanel, loggedText} from './log_panel';
+import {SessionShape} from './session_shape';
 import {SessionSheet} from './session_sheet';
 import {settingsOf, type Climb, type Place, type Session} from './model/data';
 import {addDays, shortDate} from './model/dates';
@@ -32,6 +33,7 @@ import {
   SMALL_BUTTON,
   SubScreen,
   Swatch,
+  useWide,
 } from './ui';
 
 /** A finished session on a screen of its own. */
@@ -79,6 +81,7 @@ export function SummaryView({id}: {id: string}) {
  */
 export function SessionDetails({session}: {session: Session}) {
   const data = useClimb(s => s.data);
+  const wide = useWide();
   const [scope, setScope] = useState<Scope>('all');
   const [editing, setEditing] = useState<string>();
   const [editingSession, setEditingSession] = useState(false);
@@ -133,6 +136,11 @@ export function SessionDetails({session}: {session: Session}) {
           </div>
         )}
       </div>
+      {wide && n > 0 && (
+        <div className="px-4 pt-4">
+          <SessionShape session={session} system={system} onOpen={setEditing} />
+        </div>
+      )}
       {n === 0 ? (
         <div className="px-4 pt-4">
           <button

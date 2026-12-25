@@ -17,6 +17,7 @@ import {
 } from './model/sessions';
 import {lastSessions, sessionsByMonth, sessionsPerWeek} from './model/stats';
 import {href} from './router';
+import {ShapeMini, type GradeRange} from './session_shape';
 import {SessionSheet} from './session_sheet';
 import {useClimb} from './store';
 import {SessionDetails} from './summary_view';
@@ -126,8 +127,11 @@ export function HistoryView({id}: {id?: string}) {
 export function SessionRow({
   session,
   current = false,
+  range,
 }: {
   session: Session;
+  /** Draws the session's shape too, over these grades. */
+  range?: GradeRange;
   /** Open beside the list. */
   current?: boolean;
 }) {
@@ -170,6 +174,7 @@ export function SessionRow({
             )}
           </div>
         </div>
+        {range && <ShapeMini session={session} range={range} system={system} />}
         {top && (
           <span className="w-14 shrink-0 text-right leading-tight">
             <span className="block text-[11px] text-dim">hardest</span>
