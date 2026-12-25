@@ -264,8 +264,10 @@ Each day box is a hybrid of three parts:
   tray that is visible on today, so you reschedule them deliberately. They are
   never moved automatically.
 - **Month / Someday** box has two tabs, and beside them the week's hours, done
-  and planned, against the hours you usually spend in a week (3.11), or
-  against the free time of its days when that's less:
+  and planned, against the hours there are for it, as on the long-term plan
+  (3.11): your own number for the week, with its note ("2h of your 6h
+  (Exams)"), else your own for every week, else the hours you usually spend.
+  The free time of its days counts instead when it's less than the usual:
   - *Tasks*: first **what the week needs**, by project: the project's share of
     the week on the long-term plan (3.11), plus what was due before the week
     and isn't planned, and the tasks to spend it on, the ones due first. A

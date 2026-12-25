@@ -630,7 +630,7 @@ const BacklogContents = memo(function BacklogContents({
         <Tab active={tab === 'notes'} onClick={() => setTab('notes')}>
           {monthName(month)}
         </Tab>
-        <div className="ml-auto w-96 pr-1 pl-2">
+        <div className="ml-auto w-96 min-w-0 pr-1 pl-2">
           <WeekMeter start={start} />
         </div>
       </header>
