@@ -14,7 +14,7 @@ import {
   Settings,
 } from 'lucide-react';
 import {Undo2, X} from 'lucide-react';
-import {useEffect, type ReactNode} from 'react';
+import {useEffect, useRef, type ReactNode} from 'react';
 import {CLIMB_UNDO_BAR_MS} from '../config';
 import {href, type Route} from './router';
 import {dismissBar, setNotice, undo, useClimb} from './store';
@@ -177,7 +177,7 @@ export function UndoBar() {
     return (
       <div
         role="alert"
-        className="mx-3 mb-3 flex shrink-0 items-start gap-3 rounded-2xl bg-raised px-4 py-3 text-[14px] text-danger"
+        className="mx-3 mb-3 flex shrink-0 items-start gap-3 rounded-2xl bg-raised px-4 py-3 text-[14px] text-danger md:mx-auto md:w-full md:max-w-lg"
       >
         <span className="flex-1">{notice}</span>
         <button
@@ -194,7 +194,7 @@ export function UndoBar() {
   return (
     <div
       role="status"
-      className="mx-3 mb-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl bg-raised px-4 text-[14px]"
+      className="mx-3 mb-3 flex h-12 shrink-0 items-center gap-3 rounded-2xl bg-raised px-4 text-[14px] md:mx-auto md:w-full md:max-w-lg"
     >
       <span className="min-w-0 flex-1 truncate text-strong">{bar.message}</span>
       <button
@@ -270,6 +270,53 @@ export function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * A form over the screen: from the bottom on a phone, a dialog in the
+ * middle on a computer. Esc and a click beside it close it.
+ */
+export function Sheet({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose(): void;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Into the sheet for the keyboard, and back where it was after.
+    const before = document.activeElement;
+    panel.current?.focus();
+    return () => {
+      if (before instanceof HTMLElement) before.focus();
+    };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50 md:fixed md:items-center md:justify-center md:p-6"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal
+        aria-label={label}
+        tabIndex={-1}
+        className="max-h-full overflow-y-auto rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl outline-none md:w-full md:max-w-md md:rounded-[28px] md:p-6"
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line md:hidden" />
+        {children}
+      </div>
+    </div>
   );
 }
 

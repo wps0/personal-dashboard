@@ -36,7 +36,7 @@ import {
   type Preset,
 } from './model/progress';
 import {useClimb} from './store';
-import {BLOCK, Empty, Section, TabScreen} from './ui';
+import {BLOCK, Empty, Section, Sheet, TabScreen} from './ui';
 
 const PRESETS: {value: Preset; label: string}[] = [
   {value: '30d', label: 'Last 30 days'},
@@ -405,112 +405,96 @@ function PeriodSheet({data, onClose}: {data: ClimbData; onClose(): void}) {
   const lastYear = comparisonOf(period, 'year');
   const valid = period.from <= period.to;
   return (
-    <div
-      className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        role="dialog"
-        aria-label="Period"
-        className="rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-        <h2 className="mb-2 text-[17px] font-semibold text-strong">Period</h2>
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map(p => (
-            <button
-              key={p.value}
-              type="button"
-              aria-pressed={p.value === preset}
-              onClick={() => {
-                if (p.value !== 'dates')
-                  setDates(presetPeriod(p.value, today(), data));
-                setPreset(p.value);
-              }}
-              className={`h-10 rounded-full px-3.5 text-[14px] ${p.value === preset ? 'bg-accent font-semibold text-on-accent' : 'bg-raised text-fg'}`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {(['from', 'to'] as const).map(k => (
-            <label key={k} className="block">
-              <span className="text-[12px] text-dim">
-                {k === 'from' ? 'From' : 'To'}
-              </span>
-              {/* The date in the log's own words, over the native picker. */}
-              <span className="relative mt-1 flex h-12 items-center gap-2 rounded-2xl bg-raised px-3 text-strong">
-                <CalendarRange size={16} className="text-dim" aria-hidden />
-                {shortDate(period[k])} {period[k].slice(0, 4)}
-                <input
-                  type="date"
-                  aria-label={k === 'from' ? 'From' : 'To'}
-                  value={period[k]}
-                  max={today()}
-                  onClick={e => e.currentTarget.showPicker?.()}
-                  onChange={e => {
-                    if (!e.target.value) return;
-                    setDates({...period, [k]: e.target.value});
-                    setPreset('dates');
-                  }}
-                  className="absolute inset-0 opacity-0"
-                />
-              </span>
-            </label>
-          ))}
-        </div>
-        <div className="mt-4 mb-1 text-[12px] text-dim">Compare with</div>
-        <div
-          role="radiogroup"
-          aria-label="Compare with"
-          className="divide-y divide-line/70 rounded-2xl bg-raised"
-        >
-          {COMPARE.map(c => {
-            const on = c.value === compare;
-            const range =
-              c.value === 'before'
-                ? shown
-                : c.value === 'year'
-                  ? lastYear
-                  : null;
-            return (
-              <button
-                key={c.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setCompare(c.value)}
-                className="flex min-h-12 w-full items-center gap-3 px-3 text-left"
-              >
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${on ? 'border-accent' : 'border-dim'}`}
-                >
-                  {on && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-accent" />
-                  )}
-                </span>
-                <span className="flex-1 text-strong">{c.label}</span>
-                <span className="text-[13px] text-dim">
-                  {range ? periodText(range) : ''}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          disabled={!valid}
-          onClick={() => {
-            useView.setState({preset, compare, dates: period});
-            onClose();
-          }}
-          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-semibold text-on-accent disabled:opacity-50"
-        >
-          <Check size={18} aria-hidden />{' '}
-          {valid ? `Show ${periodText(period)}` : 'From is after To'}
-        </button>
+    <Sheet label="Period" onClose={onClose}>
+      <h2 className="mb-2 text-[17px] font-semibold text-strong">Period</h2>
+      <div className="flex flex-wrap gap-2">
+        {PRESETS.map(p => (
+          <button
+            key={p.value}
+            type="button"
+            aria-pressed={p.value === preset}
+            onClick={() => {
+              if (p.value !== 'dates')
+                setDates(presetPeriod(p.value, today(), data));
+              setPreset(p.value);
+            }}
+            className={`h-10 rounded-full px-3.5 text-[14px] ${p.value === preset ? 'bg-accent font-semibold text-on-accent' : 'bg-raised text-fg'}`}
+          >
+            {p.label}
+          </button>
+        ))}
       </div>
-    </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {(['from', 'to'] as const).map(k => (
+          <label key={k} className="block">
+            <span className="text-[12px] text-dim">
+              {k === 'from' ? 'From' : 'To'}
+            </span>
+            {/* The date in the log's own words, over the native picker. */}
+            <span className="relative mt-1 flex h-12 items-center gap-2 rounded-2xl bg-raised px-3 text-strong">
+              <CalendarRange size={16} className="text-dim" aria-hidden />
+              {shortDate(period[k])} {period[k].slice(0, 4)}
+              <input
+                type="date"
+                aria-label={k === 'from' ? 'From' : 'To'}
+                value={period[k]}
+                max={today()}
+                onClick={e => e.currentTarget.showPicker?.()}
+                onChange={e => {
+                  if (!e.target.value) return;
+                  setDates({...period, [k]: e.target.value});
+                  setPreset('dates');
+                }}
+                className="absolute inset-0 opacity-0"
+              />
+            </span>
+          </label>
+        ))}
+      </div>
+      <div className="mt-4 mb-1 text-[12px] text-dim">Compare with</div>
+      <div
+        role="radiogroup"
+        aria-label="Compare with"
+        className="divide-y divide-line/70 rounded-2xl bg-raised"
+      >
+        {COMPARE.map(c => {
+          const on = c.value === compare;
+          const range =
+            c.value === 'before' ? shown : c.value === 'year' ? lastYear : null;
+          return (
+            <button
+              key={c.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setCompare(c.value)}
+              className="flex min-h-12 w-full items-center gap-3 px-3 text-left"
+            >
+              <span
+                className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${on ? 'border-accent' : 'border-dim'}`}
+              >
+                {on && <span className="h-2.5 w-2.5 rounded-full bg-accent" />}
+              </span>
+              <span className="flex-1 text-strong">{c.label}</span>
+              <span className="text-[13px] text-dim">
+                {range ? periodText(range) : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        disabled={!valid}
+        onClick={() => {
+          useView.setState({preset, compare, dates: period});
+          onClose();
+        }}
+        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-semibold text-on-accent disabled:opacity-50"
+      >
+        <Check size={18} aria-hidden />{' '}
+        {valid ? `Show ${periodText(period)}` : 'From is after To'}
+      </button>
+    </Sheet>
   );
 }
