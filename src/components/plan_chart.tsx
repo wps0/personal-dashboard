@@ -20,6 +20,7 @@ import {
   PLAN_STRIP_MAX_PX,
   PLAN_STRIP_MIN_PX,
   PLAN_STRIP_PX,
+  PLAN_TASKS_MIN_PX,
 } from '../config';
 import {
   MONDAY,
@@ -36,7 +37,14 @@ import {useStore} from '../store';
 import {useUi} from '../ui';
 import {DateField} from './date_field';
 import {PlanCard, type PlanHover} from './plan_card';
-import {AreaToggles, OVER_FILL, faint, quiet, wholeHours} from './plan_parts';
+import {
+  AreaToggles,
+  OVER_FILL,
+  faint,
+  quiet,
+  tasksIn,
+  wholeHours,
+} from './plan_parts';
 import {ResizeHandle, usePaneSize} from './resize_handle';
 
 /** The projects' column; LEFT_WIDTH is its w-52 in pixels. */
@@ -401,7 +409,7 @@ function Load({
             />
           </svg>
           <span
-            className="absolute right-0 text-[12px] text-fg"
+            className="absolute right-0 rounded bg-bg/85 px-1 text-[12px] leading-4 text-fg"
             style={{bottom: `calc(${pct(last)}% + 3px)`}}
           >
             capacity {wholeHours(last)}
@@ -481,6 +489,7 @@ const ProjectRow = memo(function ProjectRow({
   const weekWidth = 100 / weeks.length;
   const dayWidth = width / (weeks.length * 7);
   const numbered = dayWidth * 7 >= PLAN_NUMBER_MIN_PX;
+  const named = dayWidth * 7 >= PLAN_TASKS_MIN_PX;
   // Its line is under whole weeks, as the blocks are.
   const firstWeek = Math.floor(a / weekWidth);
   const lastWeek = Math.ceil(b / weekWidth - 0.01);
@@ -549,8 +558,19 @@ const ProjectRow = memo(function ProjectRow({
                   />
                 </span>
                 {numbered && hours >= 0.5 && (
-                  <span className="absolute inset-x-0 bottom-full leading-[14px]">
-                    {wholeHours(hours)}
+                  <span
+                    className={`absolute inset-x-0 bottom-full truncate leading-[14px] ${named ? 'px-1.5 text-left' : ''}`}
+                  >
+                    {named ? (
+                      <>
+                        <b className="text-strong">{wholeHours(hours)}</b>{' '}
+                        {tasksIn([row], i)
+                          .map(t => t.item.title)
+                          .join(', ')}
+                      </>
+                    ) : (
+                      wholeHours(hours)
+                    )}
                   </span>
                 )}
               </span>

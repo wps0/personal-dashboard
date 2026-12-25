@@ -785,7 +785,8 @@ each project is due.
   project, and a link to the Week page. If it's over capacity, also what can
   wait: up to 3 projects with nothing due within 5 weeks after it, and the
   hours the week gains if they start a week later. One click does that.
-- Quarter, Semester (at first) or Year; the arrows and `j` / `k` move by four
+- Month (five weeks, each naming the tasks its hours are for), Quarter,
+  Semester (at first) or Year; the arrows and `j` / `k` move by four
   weeks, never before this one.
 - **Phone**: the weeks as a list, each with its hours, capacity and what's
   due, opening to its hours by project.
