@@ -36,6 +36,10 @@ export const PLAN_PHONE_WEEKS = 22;
 export const PLAN_CARD_TASKS = 12;
 /** Weeks the page moves by at a time. */
 export const PLAN_STEP_WEEKS = 4;
+/** The height of the strip's bars, at first and within these, in pixels. */
+export const PLAN_STRIP_PX = 60;
+export const PLAN_STRIP_MIN_PX = 40;
+export const PLAN_STRIP_MAX_PX = 360;
 /** An hour a week in a project's row, in pixels. */
 export const PLAN_HOUR_PX = 6;
 /** A week narrower than this has no number on it. */

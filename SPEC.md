@@ -765,7 +765,8 @@ each project is due.
   opened week by that week's own hours and a note, such as “Exams”
   (`weekCapacity`). The notes show under the strip.
 - **The load strip**, pinned on top: each week's hours by area and their sum,
-  the capacity as a line, what's over it hatched. The headline says it in
+  the capacity as a line, what's over it hatched. The grip under it makes it taller
+  (kept on this device; a double click resets it). The headline says it in
   words.
 - **Areas** can be left out of the hours, and of the capacity (kept on this
   device); their rows are dimmed.
