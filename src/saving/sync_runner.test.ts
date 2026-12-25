@@ -62,4 +62,16 @@ describe('the shared sync runner', () => {
     expect(asking.store.getState().status).toEqual({kind: 'choose', drive: 2});
     expect(asking.state.data).toEqual(['c']);
   });
+
+  it('leaves the data alone when a sync brings nothing new, so undo keeps working', async () => {
+    const drive = new FakeDrive();
+    const laptop = device(drive, ['a'], false);
+    await laptop.runner.sync();
+
+    // Drive counts a change of its own: a new version, the same content.
+    drive.files.get('f1')!.version++;
+    const before = laptop.state.data;
+    await laptop.runner.sync();
+    expect(laptop.state.data).toBe(before);
+  });
 });

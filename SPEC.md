@@ -1029,8 +1029,8 @@ open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
   moving, resizing, scheduling and ticking off. Direct manipulation is
   recorded quietly, without a toast. A step only undoes while the data is
   exactly what it left behind, so several Ctrl+Z presses walk back in order,
-  and undo never drops a change it didn't record. Text edits use the field's
-  own undo.
+  and undo never drops a change it didn't record. A sync that brings nothing
+  new leaves the steps undoable. Text edits use the field's own undo.
 - **Later:** redo (Ctrl+Shift+Z), `/` search, and keyboard dragging (dnd-kit's
   keyboard sensor).
 

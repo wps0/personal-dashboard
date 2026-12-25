@@ -156,14 +156,17 @@ export class SyncRunner<T, C = never> {
       // Edits made while the sync was running are merged in as this device's.
       const now = deps.getData();
       const late = now === local ? null : model.merge(local, now, res.data);
-      const data = late ? late.data : res.data;
+      const result = late ? late.data : res.data;
+      // Undo needs the very object it left behind, so it's kept unless
+      // something changed.
+      const data = model.same(result, now) ? now : result;
       if (data !== now) {
         this.applied = data;
         deps.setData(data);
       }
       await deps.saveSynced(data, res.base);
       this.base = res.base;
-      if (data !== res.data) this.again = true; // upload those edits
+      if (late) this.again = true; // upload those edits
       const conflicts = [...res.conflicts, ...(late?.conflicts ?? [])];
       if (conflicts.length) deps.onConflicts?.(conflicts);
       store.setState({
