@@ -227,7 +227,7 @@ function Review({
 
       <table className="w-full border-collapse text-[13px]">
         <thead>
-          <tr className="label text-left [&>th]:px-1 [&>th]:pb-1 [&>th]:font-medium">
+          <tr className="text-left text-[12px] text-dim [&>th]:px-1 [&>th]:pb-1 [&>th]:font-medium">
             <th className="w-24">Lectures</th>
             <th>Title and description</th>
             <th className="w-8" />

@@ -307,7 +307,7 @@ function Planned({
       }
     >
       <header className="flex items-center border-b border-line px-2 py-1">
-        <span className="label">planned</span>
+        <span className="label">Planned</span>
         {missed > 0 && (
           <a
             href={href({name: 'week'})}
@@ -401,7 +401,7 @@ const PlannedRow = memo(function PlannedRow({
         onClick={() => openItem(item.id)}
       >
         <div
-          className={`truncate transition-colors duration-200 ${alloc.done ? 'text-dim' : ''}`}
+          className={`line-clamp-2 transition-colors duration-200 ${alloc.done ? 'text-dim' : ''}`}
         >
           {isItemDone(item) && <span className="text-ok">✓ </span>}
           <span className={`strike ${alloc.done ? 'is-struck' : ''}`}>
@@ -415,7 +415,7 @@ const PlannedRow = memo(function PlannedRow({
       {alloc.start && (
         <span className="tabular-nums text-[11px] text-dim">{alloc.start}</span>
       )}
-      <span className="w-8 text-right tabular-nums text-[11px]">
+      <span className="min-w-8 text-right text-[11px] whitespace-nowrap tabular-nums">
         {fmtDuration(alloc.plannedHours)}
       </span>
     </li>
@@ -445,7 +445,7 @@ function Projects() {
   return (
     <section className="flex flex-col rounded border border-line bg-panel lg:min-h-28 lg:flex-1">
       <header className="flex items-center border-b border-line px-2 py-1">
-        <span className="label">projects</span>
+        <span className="label">Projects</span>
         <a
           href={href({name: 'projects'})}
           className="btn-ghost ml-auto text-[11px]"

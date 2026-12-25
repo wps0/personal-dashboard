@@ -86,9 +86,7 @@ export function SectionTitle({
 }) {
   return (
     <div className="mt-3 flex min-h-11 items-end px-4 pb-1">
-      <h2 className="text-[13px] font-semibold tracking-wide text-dim uppercase">
-        {children}
-      </h2>
+      <h2 className="text-[14px] font-semibold text-fg">{children}</h2>
       <span className="-mb-2.5 ml-auto">{action}</span>
     </div>
   );

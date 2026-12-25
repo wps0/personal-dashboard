@@ -90,6 +90,13 @@ import {blockKeys, isTyping} from '../keyboard';
 
 type Tab = 'items' | 'description' | 'log' | 'details';
 
+const TAB_NAME: Record<Tab, string> = {
+  items: 'Items',
+  description: 'Description',
+  log: 'Log',
+  details: 'Details',
+};
+
 /** Project details shown beside the project cards. */
 export function ProjectPanel({
   project,
@@ -141,10 +148,10 @@ export function ProjectPanel({
           {(['items', 'description', 'log', 'details'] as const).map(t => (
             <button
               key={t}
-              className={`label rounded px-1.5 py-0.5 transition-colors duration-150 ${tab === t ? 'bg-raised !text-fg' : 'hover:!text-fg'}`}
+              className={`rounded px-2 py-0.5 text-[13px] transition-colors duration-150 ${tab === t ? 'bg-raised font-medium text-strong' : 'text-dim hover:text-fg'}`}
               onClick={() => setTab(t)}
             >
-              {t === 'log' ? `log (${project.log.length})` : t}
+              {t === 'log' ? `Log (${project.log.length})` : TAB_NAME[t]}
             </button>
           ))}
         </div>
@@ -513,21 +520,21 @@ function ItemsTab({project}: {project: Project}) {
               <col className="w-5" />
             </colgroup>
             <thead>
-              <tr className="label border-b border-line text-left [&>th]:px-1 [&>th]:py-1 [&>th]:font-normal">
-                <th>status</th>
-                <th>title</th>
-                <th>date</th>
+              <tr className="border-b border-line text-left text-[12px] text-dim [&>th]:px-1 [&>th]:py-1 [&>th]:font-normal">
+                <th>Status</th>
+                <th>Title</th>
+                <th>Date</th>
                 <th
                   className="text-right @max-md:invisible @max-md:overflow-hidden @max-md:!px-0"
                   title="Estimated hours"
                 >
-                  est
+                  Est.
                 </th>
                 <th
                   className="text-right @max-md:invisible @max-md:overflow-hidden @max-md:!px-0"
                   title="Hours spent / planned"
                 >
-                  spent/plan
+                  Spent/plan
                 </th>
                 <th />
               </tr>
@@ -1299,7 +1306,7 @@ function DescriptionColumn({project, editing, setEditing}: DescriptionProps) {
       className="hidden w-72 shrink-0 flex-col border-l border-line p-3 @4xl/panel:flex"
     >
       <div className="mb-1 flex items-center">
-        <span className="label flex-1">description</span>
+        <span className="label flex-1">Description</span>
         <button
           className="btn-ghost text-[11px]"
           onClick={() => setEditing(!editing)}
@@ -1354,7 +1361,7 @@ function DescriptionBlock({project, editing, setEditing}: DescriptionProps) {
             size={14}
             className={`shrink-0 text-dim transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
           />
-          <span className="label">description</span>
+          <span className="label">Description</span>
           {!open && (
             <span className="min-w-0 flex-1 truncate pl-1 text-[12px] text-dim">
               {preview}
