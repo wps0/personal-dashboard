@@ -77,6 +77,14 @@ export function ProjectDetails({
             )}
           </div>
         </Row>
+        <Row label="Start date">
+          <DateField
+            optional
+            value={project.startDate}
+            onChange={startDate => set({startDate})}
+            placeholder="The day it was added"
+          />
+        </Row>
         <Row label="Due date">
           <DateField
             optional

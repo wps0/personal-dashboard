@@ -5,7 +5,8 @@
 
 import {ChevronLeft, ChevronRight, X} from 'lucide-react';
 import {useMemo, useState} from 'react';
-import {PlanChart} from '../components/plan_chart';
+import {setProjectDates} from '../actions';
+import {PlanChart, type MovedProject} from '../components/plan_chart';
 import {
   AreaToggles,
   OVER_FILL,
@@ -18,6 +19,7 @@ import {
   PLAN_LENGTHS_WEEKS,
   PLAN_PHONE_WEEKS,
   PLAN_STEP_WEEKS,
+  PLAN_WAIT_ROWS,
   PLAN_WEEKS,
 } from '../config';
 import {useLookups, useMediaQuery, useToday} from '../hooks';
@@ -32,6 +34,7 @@ import {
   startOfWeek,
 } from '../model/dates';
 import {
+  canWait,
   horizon,
   planSummary,
   planWeeks,
@@ -45,15 +48,19 @@ import {useStore} from '../store';
 import {useUi} from '../ui';
 
 /** The rows and weeks shown, with only the areas counted in the weeks. */
-function usePlan(from: ISODate, n: number) {
+function usePlan(from: ISODate, n: number, moving: MovedProject | null) {
   const today = useToday();
-  const projects = useStore(s => s.data.projects);
+  const stored = useStore(s => s.data.projects);
   const items = useStore(s => s.data.items);
   const allocations = useStore(s => s.data.allocations);
   const areas = useStore(s => s.data.areas);
   const hidden = useUi(s => s.planHidden);
   const lookups = useLookups();
   return useMemo(() => {
+    // While a project's date is dragged, everything shows how it would be.
+    const projects = moving
+      ? stored.map(p => (p.id === moving.id ? {...p, ...moving} : p))
+      : stored;
     const rows = horizon({projects, items, allocations}, today, from, n);
     const counted = rows.filter(r => !hidden.includes(r.project.areaId));
     const capacity = usualHours(
@@ -72,7 +79,18 @@ function usePlan(from: ISODate, n: number) {
       weeks,
       summary: planSummary(weeks, today, capacity),
     };
-  }, [projects, items, allocations, areas, hidden, lookups, today, from, n]);
+  }, [
+    stored,
+    moving,
+    items,
+    allocations,
+    areas,
+    hidden,
+    lookups,
+    today,
+    from,
+    n,
+  ]);
 }
 
 export function PlanView({week}: {week?: string}) {
@@ -107,7 +125,8 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
     today: () => go(thisWeek),
     goTo: go,
   });
-  const {today, rows, counted, weeks, summary} = usePlan(from, length);
+  const [moving, setMoving] = useState<MovedProject | null>(null);
+  const {today, rows, counted, weeks, summary} = usePlan(from, length, moving);
   const opened = weeks.findIndex(w => w.start === open);
   return (
     <div className="flex h-full">
@@ -152,7 +171,13 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
             </div>
           </div>
         </div>
-        <PlanChart rows={rows} weeks={weeks} today={today} open={open} />
+        <PlanChart
+          rows={rows}
+          weeks={weeks}
+          today={today}
+          open={open}
+          onMoving={setMoving}
+        />
       </div>
       {opened >= 0 && (
         <WeekPanel week={weeks[opened]} index={opened} rows={counted} />
@@ -196,6 +221,7 @@ function WeekPanel({
             ? '.'
             : ` of a ${wholeHours(week.capacity)} capacity.`}
       </p>
+      {week.over > 0 && <CanWait week={week.start} />}
       {due.length > 0 && (
         <>
           <h3 className="mt-6 font-semibold text-strong">Due</h3>
@@ -258,9 +284,54 @@ function WeekPanel({
   );
 }
 
+/** What a too full week can do without, each a tap away from starting later. */
+function CanWait({week}: {week: ISODate}) {
+  const today = useToday();
+  const projects = useStore(s => s.data.projects);
+  const items = useStore(s => s.data.items);
+  const allocations = useStore(s => s.data.allocations);
+  const hidden = useUi(s => s.planHidden);
+  const found = useMemo(
+    () =>
+      canWait(
+        {
+          projects: projects.filter(p => !hidden.includes(p.areaId)),
+          items,
+          allocations,
+        },
+        today,
+        week,
+      ).slice(0, PLAN_WAIT_ROWS),
+    [projects, items, allocations, hidden, today, week],
+  );
+  if (!found.length) return null;
+  const next = addDays(week, 7);
+  return (
+    <>
+      <h3 className="mt-6 font-semibold text-strong">What can wait</h3>
+      <ul className="mt-1 divide-y divide-line">
+        {found.map(({project, saved}) => (
+          <li key={project.id} className="flex items-center gap-2 py-2">
+            <span className="min-w-0 flex-1 truncate text-fg">
+              {project.name}
+            </span>
+            <button
+              className="btn"
+              title={`${project.name} starts on ${shortDate(next)}`}
+              onClick={() => setProjectDates(project, {startDate: next})}
+            >
+              Start later, −{wholeHours(saved)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** On a phone: the weeks as a list, each opening to its hours by project. */
 function PlanList({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
-  const {counted, weeks, summary} = usePlan(thisWeek, PLAN_PHONE_WEEKS);
+  const {counted, weeks, summary} = usePlan(thisWeek, PLAN_PHONE_WEEKS, null);
   const max = Math.max(1, ...weeks.map(w => Math.max(w.need, w.capacity ?? 0)));
   const pct = (hours: number) => `${(hours / max) * 100}%`;
   return (

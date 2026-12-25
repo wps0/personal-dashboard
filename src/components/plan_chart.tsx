@@ -5,13 +5,22 @@
  */
 
 import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {setProjectDates} from '../actions';
 import {PLAN_HOUR_PX, PLAN_NAME_LINES} from '../config';
-import {addDays, daysBetween, monthName, shortDate} from '../model/dates';
+import {
+  MONDAY,
+  addDays,
+  daysBetween,
+  monthName,
+  shortDate,
+  startOfWeek,
+} from '../model/dates';
 import {weeksBehind, type PlanRow, type PlanWeek} from '../model/horizon';
 import {ItemKind, type ISODate, type Item} from '../model/types';
 import {href, navigate} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
+import {DateField} from './date_field';
 import {AreaToggles, OVER_FILL, quiet, wholeHours} from './plan_parts';
 
 /** The projects' column; LEFT_WIDTH is its w-52 in pixels. */
@@ -24,6 +33,13 @@ const LOAD_HEADROOM = 1.25;
 /** Beyond this many weeks, a week is too narrow for its number. */
 const NUMBERED_WEEKS = 40;
 
+/** A project's dates while it's dragged. */
+export interface MovedProject {
+  id: string;
+  startDate?: ISODate;
+  dueDate?: ISODate;
+}
+
 /** Where a date falls across the chart, 0–100. */
 type Position = (date: ISODate) => number;
 
@@ -32,12 +48,15 @@ export function PlanChart({
   weeks,
   today,
   open,
+  onMoving,
 }: {
   rows: PlanRow[];
   weeks: PlanWeek[];
   today: ISODate;
   /** The Monday of the week open in the panel. */
   open?: ISODate;
+  /** A project's dates while one is dragged; null once it's let go. */
+  onMoving(moving: MovedProject | null): void;
 }) {
   const areas = useStore(s => s.data.areas);
   const hidden = useUi(s => s.planHidden);
@@ -124,7 +143,9 @@ export function PlanChart({
                 color={a.color}
                 today={today}
                 pos={pos}
+                from={from}
                 width={width}
+                onMoving={onMoving}
               >
                 {grid}
               </ProjectRow>
@@ -273,15 +294,20 @@ function ProjectRow({
   color,
   today,
   pos,
+  from,
   width,
+  onMoving,
   children,
 }: {
   row: PlanRow;
   color: string;
   today: ISODate;
   pos: Position;
+  /** The first day shown. */
+  from: ISODate;
   /** The chart's width in pixels. */
   width: number;
+  onMoving(moving: MovedProject | null): void;
   children: ReactNode;
 }) {
   const openItem = useUi(s => s.openItem);
@@ -300,6 +326,7 @@ function ProjectRow({
   const behind = weeksBehind(row, today);
   const link = href({name: 'projects', id: project.id});
   const weekWidth = 100 / weeks.length;
+  const dayWidth = width / (weeks.length * 7);
   const busy = weeks.map((hours, i) => (hours > 0.05 ? i + 1 : 0));
   /** Where the row is empty from, for the hours with no date. */
   const free = Math.max(b, pos(today), Math.max(...busy) * weekWidth);
@@ -330,7 +357,10 @@ function ProjectRow({
             `, ${wholeHours(undated)} with no due date`}
         </span>
       </a>
-      <div className="relative flex-1" style={{height: Math.max(54, height)}}>
+      <div
+        className="group/row relative flex-1"
+        style={{height: Math.max(54, height)}}
+      >
         {children}
         {weeks.map((hours, i) => {
           const from = Math.max(i * weekWidth, a);
@@ -363,16 +393,50 @@ function ProjectRow({
           />
         )}
         {undated > 0 && roomForUndated && (
-          <a
-            href={link}
-            className="absolute text-[12px] text-dim underline decoration-dotted underline-offset-4 hover:text-fg"
-            style={{
-              left: `calc(${free}% + 12px)`,
-              bottom: base + 4,
-            }}
+          <div
+            className="absolute flex items-center gap-2 text-[12px] text-dim"
+            style={{left: `calc(${free}% + 12px)`, bottom: base - 8}}
           >
-            {wholeHours(undated)} with no due date
-          </a>
+            {wholeHours(undated)} due by
+            <DateField
+              value={undefined}
+              onChange={dueDate =>
+                dueDate && setProjectDates(project, {dueDate})
+              }
+              placeholder="pick a date"
+            />
+          </div>
+        )}
+        {pos(end ?? start) >= 0 && a < 100 && (
+          <Edge
+            label={`${project.name} starts`}
+            date={start < from ? from : start}
+            byWeek
+            max={end}
+            at={a}
+            base={base}
+            color={color}
+            dayWidth={dayWidth}
+            onMove={date =>
+              onMoving(date ? {id: project.id, startDate: date} : null)
+            }
+            onDrop={startDate => setProjectDates(project, {startDate})}
+          />
+        )}
+        {end && b > 0 && pos(addDays(end, 1)) <= 100 && (
+          <Edge
+            label={`${project.name} is due`}
+            date={end}
+            min={start < from ? from : start}
+            at={b}
+            base={base}
+            color={color}
+            dayWidth={dayWidth}
+            onMove={date =>
+              onMoving(date ? {id: project.id, dueDate: date} : null)
+            }
+            onDrop={dueDate => setProjectDates(project, {dueDate})}
+          />
         )}
         {marks.map(m => (
           <Milestone
@@ -384,6 +448,96 @@ function ProjectRow({
         ))}
       </div>
     </div>
+  );
+}
+
+/** An end of a project's bar: drag it, or move it with the arrow keys. */
+function Edge({
+  label,
+  date,
+  byWeek = false,
+  min,
+  max,
+  at,
+  base,
+  color,
+  dayWidth,
+  onMove,
+  onDrop,
+}: {
+  label: string;
+  date: ISODate;
+  /** It moves from Monday to Monday, not by days. */
+  byWeek?: boolean;
+  /** It can't go past the bar's other end. */
+  min?: ISODate;
+  max?: ISODate;
+  /** Across the chart, 0–100. */
+  at: number;
+  base: number;
+  color: string;
+  /** A day in pixels. */
+  dayWidth: number;
+  onMove(date: ISODate | null): void;
+  onDrop(date: ISODate): void;
+}) {
+  const grabbed = useRef<{x: number; date: ISODate} | null>(null);
+  const [to, setTo] = useState<ISODate | null>(null);
+  const moved = (from: ISODate, days: number) => {
+    const next = byWeek
+      ? startOfWeek(addDays(from, days + 3), MONDAY)
+      : addDays(from, days);
+    return min && next < min ? min : max && next > max ? max : next;
+  };
+  const stop = () => {
+    grabbed.current = null;
+    setTo(null);
+    onMove(null);
+  };
+  return (
+    <button
+      aria-label={`${label}, ${shortDate(date)}`}
+      title="Drag to move it, or use the arrow keys"
+      className={`absolute z-10 h-5 w-4 -translate-x-1/2 cursor-ew-resize touch-none group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${to ? '' : 'opacity-0'}`}
+      style={{left: `${at}%`, bottom: base - 10}}
+      onPointerDown={e => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        grabbed.current = {x: e.clientX, date};
+      }}
+      onPointerMove={e => {
+        const from = grabbed.current;
+        if (!from) return;
+        const days = Math.round((e.clientX - from.x) / dayWidth);
+        const next = moved(from.date, days);
+        if (next === (to ?? from.date)) return;
+        setTo(next);
+        onMove(next);
+      }}
+      onPointerUp={() => {
+        const from = grabbed.current?.date;
+        stop();
+        if (to && to !== from) onDrop(to);
+      }}
+      onPointerCancel={stop}
+      onKeyDown={e => {
+        const step = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+        if (!step) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const next = moved(date, step * (byWeek || e.shiftKey ? 7 : 1));
+        if (next !== date) onDrop(next);
+      }}
+    >
+      <span
+        className="mx-auto block h-full w-1.5 rounded-sm"
+        style={{background: color}}
+      />
+      {to && (
+        <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded bg-raised px-1.5 text-[12px] whitespace-nowrap text-strong">
+          {shortDate(to)}
+        </span>
+      )}
+    </button>
   );
 }
 

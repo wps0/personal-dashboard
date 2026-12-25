@@ -9,11 +9,12 @@ import {
   type Item,
   type ItemGroup,
   type ItemInit,
+  type Project,
   type WorkSpan,
 } from './model/types';
 import * as pb from './gen/dashboard/data_pb';
 import {fmtDuration, fmtWorkSpan} from './format';
-import {addDays, formatMedium, todayISO} from './model/dates';
+import {addDays, formatMedium, shortDate, todayISO} from './model/dates';
 import {
   changeEvent,
   deleteEvent as deleteFromEvents,
@@ -426,6 +427,20 @@ export function setStatus(items: Item[], status: ItemStatus) {
     for (const i of items)
       if (i.status !== status) s().updateItem(i.id, {status});
   });
+}
+
+/** Moves the days a project starts or is due, e.g. on the long-term plan. */
+export function setProjectDates(
+  project: Project,
+  dates: {startDate?: ISODate; dueDate?: ISODate},
+) {
+  const {startDate, dueDate} = dates;
+  withUndo(
+    startDate
+      ? `“${project.name}” starts on ${shortDate(startDate)}`
+      : `“${project.name}” is due on ${shortDate(dueDate!)}`,
+    () => s().updateProject(project.id, dates),
+  );
 }
 
 /** Adds a group at the end of the project's groups; returns its id. */
