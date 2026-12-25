@@ -129,10 +129,10 @@ function WholeWeek({
       <p className="font-semibold text-strong">{weekRange(week.start)}</p>
       <p>
         <b className="text-[15px] text-strong">{wholeHours(week.need)}</b>{' '}
-        needed
+        estimated
         {week.capacity !== undefined &&
           (week.over
-            ? `, ${wholeHours(week.over)} over`
+            ? `, ${wholeHours(week.over)} overallocated`
             : ` of your ${wholeHours(week.capacity)}`)}
         {week.note && ` (${week.note})`}
       </p>

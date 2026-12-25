@@ -748,7 +748,9 @@ each project is due.
   the weeks it is behind an even pace from its start to its end, and the tasks
   with no estimate.
 - **Weeks.** The top names each week's Monday, with this one marked; every
-  other month is shaded. A key says what the marks mean.
+  other month is shaded. A key says what the marks mean: estimate (the hours
+  needed), planned (in sessions), overallocated (over the capacity), task due,
+  exam.
 - **Hover.** The week is marked all the way down, and a card lists the tasks
   its hours are for, of the project or, on the strip, of all of them: the
   hours each needs in that week, the most first, how much of them is in
@@ -776,7 +778,7 @@ each project is due.
   opened week by that week's own hours and a note, such as “Exams”
   (`weekCapacity`). The notes show under the strip.
 - **The load strip**, pinned on top: each week's hours by area and their sum,
-  the capacity as a line, what's over it hatched. The grip under it makes it taller
+  the capacity as a line, what's overallocated hatched. The grip under it makes it taller
   (kept on this device; a double click resets it). The headline says it in
   words.
 - **Areas** can be left out of the hours, and of the capacity (kept on this

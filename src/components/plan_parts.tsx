@@ -102,17 +102,17 @@ export function PlanKey() {
 
 const KEY: {label: string; mark: string; fill?: string}[] = [
   {
-    label: 'hours needed',
+    label: 'estimate',
     mark: 'h-3 w-3 rounded-t-[3px]',
     fill: faint('var(--color-dim)'),
   },
   {
-    label: 'planned already',
+    label: 'planned',
     mark: 'h-3 w-3 rounded-t-[3px]',
     fill: 'var(--color-dim)',
   },
   {
-    label: 'over capacity',
+    label: 'overallocated',
     mark: 'h-3 w-3 rounded-t-[3px]',
     fill: OVER_FILL,
   },
