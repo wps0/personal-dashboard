@@ -14,7 +14,12 @@ import {SuggestSessions} from './suggest_sessions';
 import {countdown, dayName, formatMedium, shortDate} from '../model/dates';
 import {endMinutes, fromMinutes, toMinutes} from '../model/time';
 import {useToday} from '../hooks';
-import {hoursBreakdown, isItemDone, urgency} from '../model/selectors';
+import {
+  hoursBreakdown,
+  isItemDone,
+  statusLabel,
+  urgency,
+} from '../model/selectors';
 import {
   ItemKind,
   type Allocation,
@@ -26,11 +31,14 @@ import {navigate} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 import {
+  changeItem,
   completeItem,
   deleteItem as deleteItemAction,
+  planSession,
   removeSession,
   sessionToEvent,
   toggleSession,
+  updateSession,
 } from '../actions';
 
 /** Task details: fields, planned sessions, notes. Opened by clicking any task. */
@@ -49,7 +57,6 @@ export function ItemOverlay() {
 }
 
 function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
-  const {updateItem, addAllocation} = useStore.getState();
   const projects = useStore(s => s.data.projects);
   const areas = useStore(s => s.data.areas);
   const allAllocs = useStore(s => s.data.allocations);
@@ -66,7 +73,11 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
   // While the suggestion is open: the time it was opened, in minutes.
   const [suggestAt, setSuggestAt] = useState<number | null>(null);
   const today = useToday();
-  const set = (patch: Partial<Item>) => updateItem(item.id, patch);
+  // A text field has its own undo, so its text isn't recorded.
+  const setText = (patch: Pick<Partial<Item>, 'title' | 'notes'>) =>
+    useStore.getState().updateItem(item.id, patch);
+  const set = (patch: Partial<Item>, message: string) =>
+    changeItem(item, patch, message);
   const project = projects.find(p => p.id === item.projectId);
   const color = areas.find(a => a.id === project?.areaId)?.color;
 
@@ -81,13 +92,18 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
         <div className="min-w-0 flex-1">
           <BufferedInput
             value={item.title}
-            onCommit={title => title.trim() && set({title: title.trim()})}
+            onCommit={title => title.trim() && setText({title: title.trim()})}
             className={`w-full rounded px-1 text-base font-semibold text-strong hover:bg-raised focus:bg-raised ${isItemDone(item) ? 'line-through decoration-dim' : ''}`}
           />
           <div className="mt-1.5 flex flex-wrap items-center gap-2 px-1">
             <Select
               value={item.projectId}
-              onChange={projectId => set({projectId})}
+              onChange={projectId =>
+                set(
+                  {projectId},
+                  `moved to ${projects.find(p => p.id === projectId)?.name}`,
+                )
+              }
               options={projects.map(p => ({
                 value: p.id,
                 label: p.name,
@@ -106,14 +122,16 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             )}
             <Select
               value={item.kind}
-              onChange={kind => set({kind})}
+              onChange={kind => set({kind}, 'kind changed')}
               options={KIND_OPTIONS}
               className="w-32"
               ariaLabel="Kind"
             />
             <StatusSelect
               value={item.status}
-              onChange={status => set({status})}
+              onChange={status =>
+                set({status}, statusLabel(status).toLowerCase())
+              }
               variant="field"
               className="w-36"
             />
@@ -141,7 +159,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
           <DateField
             optional
             value={item.dueDate}
-            onChange={dueDate => set({dueDate})}
+            onChange={dueDate => set({dueDate}, 'due date changed')}
             format={d => compactDate(d, today)}
             placeholder="No due date"
             className="w-full"
@@ -159,7 +177,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             <DateField
               optional
               value={item.heldOn}
-              onChange={heldOn => set({heldOn})}
+              onChange={heldOn => set({heldOn}, 'class date changed')}
               format={d => compactDate(d, today)}
               placeholder="Not set"
               className="w-full"
@@ -171,7 +189,9 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             <HoursInput
               optional
               value={item.estimateHours}
-              onChange={estimateHours => set({estimateHours})}
+              onChange={estimateHours =>
+                set({estimateHours}, 'estimate changed')
+              }
               className="field w-20"
             />
           </span>
@@ -228,7 +248,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
         <div className="mt-1 flex flex-wrap gap-1">
           <button
             className="btn-ghost text-[11px]"
-            onClick={() => addAllocation(item.id, today, 1)}
+            onClick={() => planSession(item.id, today, 1, 'Session added')}
           >
             + add session today
           </button>
@@ -270,7 +290,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             className="field scroll-thin h-36 w-full resize-y tabular-nums text-[12px]"
             placeholder="Markdown: details, links, where you stopped…"
             value={item.notes ?? ''}
-            onCommit={notes => set({notes})}
+            onCommit={notes => setText({notes})}
           />
         ) : (
           <div
@@ -315,7 +335,6 @@ function compactDate(d: ISODate, today: ISODate): string {
 }
 
 function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
-  const {updateAllocation} = useStore.getState();
   const missed = !alloc.done && alloc.date < today;
   const {start} = alloc;
   // A timed session's end: its start plus its planned length.
@@ -325,7 +344,7 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
   const actual = (
     <DurationInput
       value={alloc.actualHours ?? alloc.plannedHours}
-      onChange={h => updateAllocation(alloc.id, {actualHours: h})}
+      onChange={h => updateSession(alloc.id, {actualHours: h}, 'Hours changed')}
       title={`Actual time (planned ${fmtDuration(alloc.plannedHours)})`}
       className="w-14 text-[12px] text-ok"
     />
@@ -343,7 +362,7 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
       <td className="px-1">
         <DateField
           value={alloc.date}
-          onChange={date => date && updateAllocation(alloc.id, {date})}
+          onChange={date => date && updateSession(alloc.id, {date})}
           variant="ghost"
           format={d => compactDate(d, today)}
           className={missed ? 'text-danger' : ''}
@@ -354,9 +373,7 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
           <TimeSelect
             value={start ?? '--:--'}
             // Moving the start keeps the length: the end moves along.
-            onChange={t =>
-              t !== '--:--' && updateAllocation(alloc.id, {start: t})
-            }
+            onChange={t => t !== '--:--' && updateSession(alloc.id, {start: t})}
             variant="ghost"
             className="w-fit"
             ariaLabel="Start time"
@@ -368,9 +385,11 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
                 value={end}
                 after={start}
                 onChange={t =>
-                  updateAllocation(alloc.id, {
-                    plannedHours: (endMinutes(t) - toMinutes(start)) / 60,
-                  })
+                  updateSession(
+                    alloc.id,
+                    {plannedHours: (endMinutes(t) - toMinutes(start)) / 60},
+                    'Session length changed',
+                  )
                 }
                 variant="ghost"
                 className="w-fit"
@@ -380,7 +399,13 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
                 className="icon-btn h-5 w-5"
                 aria-label="Clear start time"
                 title="No set time: keep just its length"
-                onClick={() => updateAllocation(alloc.id, {start: undefined})}
+                onClick={() =>
+                  updateSession(
+                    alloc.id,
+                    {start: undefined},
+                    'Start time cleared',
+                  )
+                }
               >
                 <X size={12} />
               </button>
@@ -389,7 +414,12 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
             <DurationInput
               value={alloc.plannedHours}
               onChange={h =>
-                h > 0 && updateAllocation(alloc.id, {plannedHours: h})
+                h > 0 &&
+                updateSession(
+                  alloc.id,
+                  {plannedHours: h},
+                  'Session length changed',
+                )
               }
               title="Planned time"
               className="w-14 text-[12px]"

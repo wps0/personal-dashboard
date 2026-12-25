@@ -57,7 +57,7 @@ function DateFieldImpl({
         <MiniMonth
           selected={value}
           onSelect={d => {
-            onChange(d);
+            if (d !== value) onChange(d);
             setOpen(false);
           }}
         />

@@ -5,6 +5,7 @@ import {
   addReserved,
   addSessionFor,
   carryOver,
+  changeItem,
   deleteArea,
   advanceStatus,
   deleteGroup,
@@ -15,6 +16,7 @@ import {
   foldGroup,
   importClasses,
   importCurriculum,
+  planSession,
   planSessions,
   logAsPlanned,
   logHours,
@@ -519,6 +521,36 @@ describe('advanceStatus', () => {
     expect(useToasts.getState().toasts).toEqual([]);
     undoLast();
     expect(item().status).toBe(pb.ItemStatus.DONE);
+  });
+});
+
+describe('changeItem', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', {setTimeout: () => 0});
+    useStore.getState().replaceAll(emptyData());
+    useToasts.setState({toasts: []});
+    clearHistory();
+  });
+
+  it('is a quiet undo step, and leaves the ones before it undoable', () => {
+    const s = useStore.getState();
+    const area = s.addArea('University');
+    const [os, db] = [s.addProject(area, 'OS'), s.addProject(area, 'DB')];
+    const groupId = s.addGroup(os, 'Labs');
+    s.addItems(os, [{title: 'Lab 4', groupId}]);
+    const item = () => useStore.getState().data.items[0];
+    planSession(item().id, '2026-10-14', 2);
+
+    changeItem(item(), {projectId: db}, 'moved to DB');
+    expect(item()).toMatchObject({projectId: db, groupId: undefined});
+    changeItem(item(), {estimateHours: 3}, 'estimate changed');
+    expect(useToasts.getState().toasts).toEqual([]);
+
+    undoLast();
+    undoLast();
+    expect(item()).toMatchObject({projectId: os, groupId});
+    undoLast();
+    expect(useStore.getState().data.allocations).toEqual([]);
   });
 });
 

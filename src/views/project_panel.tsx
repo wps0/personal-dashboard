@@ -59,6 +59,7 @@ import {
   groupIdOf,
   isItemDone,
   plannedHours,
+  statusLabel,
   urgency,
 } from '../model/selectors';
 import {
@@ -73,6 +74,7 @@ import {useStore} from '../store';
 import {useUi} from '../ui';
 import {
   addGroup,
+  changeItem,
   deleteGroup,
   deleteItem as deleteItemAction,
   foldGroup,
@@ -984,7 +986,6 @@ const ItemRow = memo(function ItemRow({
   onSelect(id: string, how: Selecting): void;
 }) {
   const openItem = useUi(s => s.openItem);
-  const {updateItem} = useStore.getState();
   const done = isItemDone(item);
   // The whole row drags (onto a group), except from a text field.
   const {setNodeRef, listeners} = useDraggable({
@@ -1027,7 +1028,9 @@ const ItemRow = memo(function ItemRow({
       <td className="px-1 py-0.5">
         <StatusSelect
           value={item.status}
-          onChange={status => updateItem(item.id, {status})}
+          onChange={status =>
+            changeItem(item, {status}, statusLabel(status).toLowerCase())
+          }
           className="h-6 w-full text-[12px]"
         />
       </td>
@@ -1089,7 +1092,9 @@ const ItemRow = memo(function ItemRow({
         <HoursInput
           optional
           value={item.estimateHours}
-          onChange={estimateHours => updateItem(item.id, {estimateHours})}
+          onChange={estimateHours =>
+            changeItem(item, {estimateHours}, 'estimate changed')
+          }
           className="w-full"
         />
       </td>

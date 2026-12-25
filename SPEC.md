@@ -1043,7 +1043,8 @@ open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
   block gets a strong ring, and arrow keys pick the nearest block on screen
   in that direction.
 - **Undo history** (up to 50 steps) covers creating, deleting, completing,
-  moving, resizing, scheduling and ticking off. Direct manipulation is
+  moving, resizing, scheduling and ticking off, and a task's status, project,
+  dates and estimate. Direct manipulation is
   recorded quietly, without a toast. A step only undoes while the data is
   exactly what it left behind, so several Ctrl+Z presses walk back in order,
   and undo never drops a change it didn't record. Text edits use the field's
