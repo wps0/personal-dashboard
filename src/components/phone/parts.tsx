@@ -52,27 +52,43 @@ export function CapacityLine({
   total: number;
 }) {
   const over = planned > total;
-  const fill = total
-    ? Math.min(100, (planned / total) * 100)
-    : planned
-      ? 100
-      : 0;
   return (
     <div className="flex items-center gap-2 text-[13px] text-dim">
       <span className={`tabular-nums ${over ? 'text-danger' : ''}`}>
         <span className={over ? '' : 'text-fg'}>{fmtDuration(planned)}</span>{' '}
         planned of {fmtDuration(total)}
       </span>
-      <span
-        aria-hidden
-        className="h-1.5 w-16 overflow-hidden rounded-full bg-raised"
-      >
-        <span
-          className={`block h-full rounded-full ${over ? 'bg-danger' : 'bg-accent'}`}
-          style={{width: `${fill}%`}}
-        />
-      </span>
+      <CapacityBar planned={planned} total={total} className="h-1.5 w-16" />
     </div>
+  );
+}
+
+/** How much of the capacity is planned: full and red once it's over. */
+export function CapacityBar({
+  planned,
+  total,
+  className,
+}: {
+  planned: number;
+  total: number;
+  /** Its size. */
+  className: string;
+}) {
+  const fill = total
+    ? Math.min(100, (planned / total) * 100)
+    : planned
+      ? 100
+      : 0;
+  return (
+    <span
+      aria-hidden
+      className={`block overflow-hidden rounded-full bg-raised ${className}`}
+    >
+      <span
+        className={`block h-full rounded-full ${planned > total ? 'bg-danger' : 'bg-accent'}`}
+        style={{width: `${fill}%`}}
+      />
+    </span>
   );
 }
 

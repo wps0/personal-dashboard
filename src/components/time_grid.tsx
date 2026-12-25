@@ -465,7 +465,10 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
           );
           const isToday = d === today;
           return (
-            <div key={d} className="flex flex-col items-center pt-1.5 pb-1">
+            <div
+              key={d}
+              className="@container flex flex-col items-center pt-1.5 pb-1"
+            >
               <span
                 className={`text-[12px] font-medium ${isToday ? 'text-accent' : 'text-dim'}`}
               >
