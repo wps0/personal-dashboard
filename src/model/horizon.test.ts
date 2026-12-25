@@ -4,6 +4,7 @@ import * as pb from '../gen/dashboard/data_pb';
 import {
   canWait,
   horizon,
+  pastWeeks,
   planSummary,
   planWeeks,
   spread,
@@ -13,6 +14,7 @@ import {
 import {
   ItemStatus,
   emptyData,
+  type Allocation,
   type AppData,
   type InitOf,
   type Item,
@@ -197,19 +199,25 @@ describe('the capacity of a week', () => {
   const done = {done: true};
 
   it('is the average of the past weeks, from the first session on', () => {
-    expect(usualHours([], TODAY)).toBeUndefined();
+    const usual = (all: Allocation[]) => usualHours(all, TODAY);
+    expect(usual([])).toBeUndefined();
     const sessions = [
-      alloc('x', '2026-09-22', 10, done),
+      alloc('x', '2026-09-15', 12, done),
+      // Nothing in the week of the 21st: it counts as 0h.
       alloc('x', '2026-09-30', 8, done),
+      alloc('x', '2026-10-04', 7, {done: true, actualHours: 1}),
       // Not this week's, nor sessions never done.
       alloc('x', '2026-10-05', 30, done),
       alloc('x', '2026-10-01', 30),
     ];
-    expect(usualHours(sessions, TODAY)).toBe(9);
+    expect(pastWeeks(sessions, TODAY)).toEqual([
+      {start: '2026-09-14', hours: 12},
+      {start: '2026-09-21', hours: 0},
+      {start: '2026-09-28', hours: 9},
+    ]);
+    expect(usual(sessions)).toBe(7);
     // Older than eight weeks: no longer counted.
-    expect(
-      usualHours([alloc('x', '2026-08-01', 50, done), ...sessions], TODAY),
-    ).toBe(9);
+    expect(usual([alloc('x', '2026-08-01', 50, done), ...sessions])).toBe(7);
   });
 
   it('is compared with what the plans need, in words', () => {

@@ -211,24 +211,46 @@ export function weeksBehind(row: PlanRow, today: ISODate): number {
   return Math.max(0, Math.round(behind / 7));
 }
 
+/** A week gone by, and the hours spent on tasks in it. */
+export interface PastWeek {
+  start: ISODate;
+  hours: number;
+}
+
 /**
- * The hours a week you usually spend on tasks: the average of the last
- * PLAN_PACE_WEEKS full weeks, or of those since the first session. Unset
- * with none.
+ * The weeks the capacity comes from: the last PLAN_PACE_WEEKS full ones, or
+ * those since the first session. Empty with none.
  */
-export function usualHours(
+export function pastWeeks(
   allocations: readonly Allocation[],
   today: ISODate,
-): number | undefined {
+): PastWeek[] {
   const thisWeek = startOfWeek(today, MONDAY);
   const from = addDays(thisWeek, -7 * PLAN_PACE_WEEKS);
   const past = allocations.filter(
     a => a.done && a.date >= from && a.date < thisWeek,
   );
+  if (!past.length) return [];
+  const first = startOfWeek(
+    past.reduce((d, a) => (a.date < d ? a.date : d), thisWeek),
+    MONDAY,
+  );
+  return mondays(first, daysBetween(first, thisWeek) / 7).map(start => ({
+    start,
+    hours: actualHours(
+      past.filter(a => a.date >= start && a.date < addDays(start, 7)),
+    ),
+  }));
+}
+
+/** The hours a week you usually spend on tasks: the average of `pastWeeks`. */
+export function usualHours(
+  allocations: readonly Allocation[],
+  today: ISODate,
+): number | undefined {
+  const past = pastWeeks(allocations, today);
   if (!past.length) return undefined;
-  const first = past.reduce((d, a) => (a.date < d ? a.date : d), thisWeek);
-  const n = daysBetween(startOfWeek(first, MONDAY), thisWeek) / 7;
-  return Math.round(actualHours(past) / n);
+  return Math.round(past.reduce((sum, w) => sum + w.hours, 0) / past.length);
 }
 
 /** A week of the plan, over all the areas counted. */
