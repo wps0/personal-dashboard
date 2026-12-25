@@ -70,18 +70,32 @@ export function DashboardLink() {
   );
 }
 
+/** The links at the right end of the top bar. */
+function BarLinks() {
+  return (
+    <>
+      <DashboardLink />
+      <a
+        href={href({name: 'settings'})}
+        aria-label="Settings"
+        className="icon-btn h-11 w-11"
+      >
+        <Settings size={20} />
+      </a>
+    </>
+  );
+}
+
+/** A screen's title, at the top on a phone. */
 export function Header({
   title,
   back,
   right,
-  tab,
 }: {
   title: ReactNode;
   /** Where the back arrow goes; without it, the log's mark. */
   back?: Route;
   right?: ReactNode;
-  /** On a computer, the tabs in the bar, this one current (null: none). */
-  tab?: Tab | null;
 }) {
   return (
     <header
@@ -94,48 +108,44 @@ export function Header({
       ) : (
         <Mountain size={22} className="mx-2 shrink-0 text-accent" aria-hidden />
       )}
-      <h1
-        className={`min-w-0 flex-1 truncate text-[17px] font-semibold text-strong ${tab === undefined ? '' : 'md:flex-none'}`}
-      >
+      <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-strong">
         {title}
       </h1>
-      {tab !== undefined && <TopTabs active={tab} />}
-      {right ?? (
-        <>
-          <DashboardLink />
-          <a
-            href={href({name: 'settings'})}
-            aria-label="Settings"
-            className="icon-btn h-11 w-11"
-          >
-            <Settings size={20} />
-          </a>
-        </>
-      )}
+      {right ?? <BarLinks />}
     </header>
   );
 }
 
-/** The tabs in the top bar, on a computer; phones have them at the bottom. */
-function TopTabs({active}: {active: Tab | null}) {
+/**
+ * The bar on a computer: the same on every screen, so that nothing in it
+ * moves. Phones have the tabs at the bottom.
+ */
+export function TopBar({active}: {active: Tab | null}) {
   return (
-    <nav className="ml-4 hidden flex-1 items-center gap-1 md:flex">
-      {TABS.map(({tab, label, icon: Icon}) => {
-        const on = tab === active;
-        return (
-          <a
-            key={tab}
-            href={href({name: tab})}
-            aria-current={on ? 'page' : undefined}
-            className={`relative flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] ${on ? 'font-medium text-accent' : 'text-dim hover:text-fg'}`}
-          >
-            {on && <TabPill name="climb-top-tab" tint="bg-accent/15" />}
-            <Icon size={16} className="relative" aria-hidden />
-            <span className="relative">{label}</span>
-          </a>
-        );
-      })}
-    </nav>
+    <div
+      className={`hidden h-14 shrink-0 items-center gap-2 bg-bg px-2 md:flex ${WIDTH}`}
+    >
+      <Mountain size={22} className="mx-2 shrink-0 text-accent" aria-hidden />
+      <span className="text-[17px] font-semibold text-strong">Climb</span>
+      <nav className="ml-4 flex flex-1 items-center gap-1">
+        {TABS.map(({tab, label, icon: Icon}) => {
+          const on = tab === active;
+          return (
+            <a
+              key={tab}
+              href={href({name: tab})}
+              aria-current={on ? 'page' : undefined}
+              className={`relative flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium ${on ? 'text-accent' : 'text-dim hover:text-fg'}`}
+            >
+              {on && <TabPill name="climb-top-tab" tint="bg-accent/15" />}
+              <Icon size={16} className="relative" aria-hidden />
+              <span className="relative">{label}</span>
+            </a>
+          );
+        })}
+      </nav>
+      <BarLinks />
+    </div>
   );
 }
 
@@ -242,7 +252,11 @@ export function TabScreen({
 }) {
   return (
     <div className="relative flex h-full flex-col bg-bg text-[15px]">
-      <Header title={title} tab={tab} />
+      <TopBar active={tab} />
+      <h1 className="sr-only max-md:hidden">{title}</h1>
+      <div className="md:hidden">
+        <Header title={title} />
+      </div>
       {detail ? (
         <main className={`flex min-h-0 flex-1 ${WIDTH}`}>
           <div className="w-[26rem] shrink-0 overflow-y-auto pb-6">
@@ -276,7 +290,8 @@ export function SubScreen({
 }) {
   return (
     <div className="relative flex h-full flex-col bg-bg text-[15px]">
-      <Header title={title} back={back} right={<span />} tab={null} />
+      <TopBar active={null} />
+      <Header title={title} back={back} right={<span />} />
       <main className="min-h-0 flex-1 overflow-y-auto pb-6">
         <div
           className={

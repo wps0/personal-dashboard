@@ -272,8 +272,9 @@ The prototype keeps the other two for comparison (`?look=panes`,
 start and month beside the last sessions; Progress's figures in one row and
 its charts two by two; History's list beside the session that's open, each
 scrolling on its own; the logging panel beside the climbs; Settings in two
-columns. Forms are dialogs in the middle (from 768px), and the tabs sit in
-the top bar.
+columns. Forms are dialogs in the middle (from 768px). The tabs sit in
+the top bar, which is the same on every screen; a screen's own title and back
+arrow are below it.
 
 ## Grades
 
