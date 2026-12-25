@@ -200,8 +200,6 @@ export const CLIMB_CHART_ROWS = 7;
 export const CLIMB_COLUMN_GROUPS = 6;
 /** Beyond this many weeks, Progress's columns and lines go by month. */
 export const CLIMB_MAX_WEEKS = 26;
-/** The hardest climbs averaged for "Top 5 avg" (8a.nu ranks on 10). */
-export const CLIMB_TOP_N = 5;
 /** Hours after its last climb (or its start) when a running session looks forgotten. */
 export const CLIMB_FORGOTTEN_HOURS = 3;
 /** Finished sessions listed on Today. */

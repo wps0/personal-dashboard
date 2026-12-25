@@ -166,14 +166,13 @@ describe('numbers over a period', () => {
   const nov = {from: '2026-11-01', to: '2026-11-30'};
   const oct = {from: '2026-10-01', to: '2026-10-31'};
 
-  it('count climbs and sessions at gyms, with the typical, top-5 and hardest grades', () => {
+  it('count climbs and sessions at gyms, with the typical and hardest grades', () => {
     const n = numbersOf(data, nov, GYM_A, FONT);
     expect(n.climbs).toBe(10);
     expect(n.sessions).toBe(2);
     expect(n.perSession).toBe(5);
     // Ranks: 5+=4, 6A=5, 6A+=6, 6B=7, 6B+=8, 6C=9.
     expect(n.typical).toBe(6);
-    expect(n.top).toBe(7); // (9 + 8 + 7 + 7 + 6) / 5 = 7.4
     expect(n.hardest).toBe(9);
     expect(n.flashedShare).toBe(0.6);
     expect(n.triesPerClimb).toBe(20 / 10);
@@ -287,7 +286,7 @@ describe('numbers over a period', () => {
     expect(cols.groups).toEqual(['≤5+', '6A', '6A+', '6B', '6B+', '6C']);
     const trend = trendOf(data, nov, GYM_A, FONT);
     expect(trend[0]).toMatchObject({typical: null, top: null});
-    expect(trend[1].typical).toBe(5);
+    expect(trend[1]).toMatchObject({typical: 5, top: 7});
   });
 });
 

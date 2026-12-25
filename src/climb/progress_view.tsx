@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {create} from 'zustand';
-import {CLIMB_TOP_N} from '../config';
 import {
   Columns,
   GradeLines,
@@ -325,24 +324,12 @@ export function ProgressView() {
           title={`Grades, ${per} by ${per}`}
           table={
             <Table
-              head={[
-                byMonth ? 'Month' : 'Week of',
-                `Top ${CLIMB_TOP_N}`,
-                'Typical',
-              ]}
-              rows={trend.map(t => [
-                t.label,
-                t.top === null ? '–' : grades[Math.round(t.top)],
-                grade(t.typical),
-              ])}
+              head={[byMonth ? 'Month' : 'Week of', 'Hardest', 'Typical']}
+              rows={trend.map(t => [t.label, grade(t.top), grade(t.typical)])}
             />
           }
         >
-          <GradeLines
-            points={trend}
-            grades={grades}
-            topLabel={`Average of your ${CLIMB_TOP_N} hardest`}
-          />
+          <GradeLines points={trend} grades={grades} />
         </ChartSection>
       </div>
       {choosing && (

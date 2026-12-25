@@ -5,7 +5,7 @@
  */
 
 import {timestampMs} from '@bufbuild/protobuf/wkt';
-import {CLIMB_COLUMN_GROUPS, CLIMB_MAX_WEEKS, CLIMB_TOP_N} from '../../config';
+import {CLIMB_COLUMN_GROUPS, CLIMB_MAX_WEEKS} from '../../config';
 import type {Climb, ClimbData, GradeSystem, Session} from './data';
 import {
   addDays,
@@ -151,20 +151,12 @@ function median(rs: readonly number[]): number | null {
   return sorted[Math.floor((sorted.length - 1) / 2)];
 }
 
-/** The average rank of the CLIMB_TOP_N hardest (of all, with fewer). */
-function topAverage(rs: readonly number[]): number | null {
-  if (!rs.length) return null;
-  const top = [...rs].sort((a, b) => b - a).slice(0, CLIMB_TOP_N);
-  return top.reduce((a, r) => a + r, 0) / top.length;
-}
-
 export interface Numbers {
   climbs: number;
   sessions: number;
   perSession: number | null;
   /** Ranks on the scale; null with no climbs. */
   typical: number | null;
-  top: number | null;
   hardest: number | null;
   flashedShare: number | null;
   triesPerClimb: number | null;
@@ -179,14 +171,12 @@ export function numbersOf(
   const sessions = sessionsIn(data, period, filter);
   const climbs = climbsOfSessions(sessions);
   const rs = ranks(climbs, system);
-  const top = topAverage(rs);
   const tries = climbs.reduce((a, c) => a + Math.max(1, c.tries), 0);
   return {
     climbs: climbs.length,
     sessions: sessions.length,
     perSession: sessions.length ? climbs.length / sessions.length : null,
     typical: median(rs),
-    top: top === null ? null : Math.round(top),
     hardest: rs.length ? Math.max(...rs) : null,
     flashedShare: climbs.length
       ? climbs.filter(c => c.tries <= 1).length / climbs.length
@@ -361,7 +351,7 @@ export interface TrendPoint {
   top: number | null;
 }
 
-/** Per bucket: the typical (median) grade and the top-N average, as ranks; null with no climbs. */
+/** Per bucket: the typical (median) and the hardest (top) grade, as ranks; null with no climbs. */
 export function trendOf(
   data: ClimbData,
   period: Period,
@@ -376,7 +366,7 @@ export function trendOf(
       label: b.label,
       dates: b.dates,
       typical: median(rs),
-      top: topAverage(rs),
+      top: rs.length ? Math.max(...rs) : null,
     };
   });
 }
