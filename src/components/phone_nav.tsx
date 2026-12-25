@@ -90,7 +90,7 @@ export function BottomTabs({route}: {route: Route}) {
             className={`flex flex-col items-center gap-0.5 pt-1.5 pb-1 text-[11px] ${active ? 'font-medium text-strong' : 'text-dim'}`}
           >
             <span
-              className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-150 ${active ? 'bg-accent/20 text-accent' : ''}`}
+              className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${active ? 'bg-accent/20 text-accent' : ''}`}
             >
               <p.icon size={20} aria-hidden />
             </span>
