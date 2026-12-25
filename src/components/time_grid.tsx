@@ -48,12 +48,12 @@ import {isPick, onDays} from '../model/picks';
 import {eventsByDay, shownEvent} from '../model/recurrence';
 import {
   datesOf,
-  edgeLimits,
   eventLength,
   movedPiece,
   piecesByDay,
   piecesOf,
-  resizedPiece,
+  resizedTimes,
+  selectedTimes,
   timesFrom,
   type DayPiece,
   type EventPiece,
@@ -72,7 +72,6 @@ import {
   fromMinutes,
   layoutSpans,
   showEnd,
-  slotRange,
   snap,
   toMinutes,
 } from '../model/time';
@@ -102,6 +101,7 @@ import {noGoogleEvents, useGoogleEvents} from '../google/use_google_events';
 import {layoutAllDay} from '../google/spans';
 import {shownEndMin, type GEvent} from '../google/events';
 import {scrollWhileDragging} from './edge_scroll';
+import {dragOverHours} from './hours_drag';
 import {DraftEditor, EventEditor, useDraftLook} from './event_editor';
 import {BlockLabel, blockTextClass} from './block_label';
 import {Popover, PopoverAnchor, PopoverContent, useBeside} from './ui/popover';
@@ -988,16 +988,6 @@ const Column = memo(function Column({
       !s.draft.allDay &&
       piecesOf(s.draft).some(p => p.date === date),
   );
-  // Slot selection in progress: anchor/current minutes, and whether the pointer moved enough to count as a drag.
-  const [sel, setSel] = useState<{
-    a: number;
-    b: number;
-    y0: number;
-    dragged: boolean;
-  } | null>(null);
-  // Ends the selection's hold on keys and other presses (drag_cancel.ts).
-  const releaseSel = useRef<(() => void) | null>(null);
-
   const layout = useMemo(
     () =>
       layoutSpans([
@@ -1022,48 +1012,13 @@ const Column = memo(function Column({
     [events, timed, google],
   );
 
-  const minuteAt = (e: ReactPointerEvent<HTMLElement>) => {
-    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    return Math.max(0, Math.min(DAY_MIN, (y / hourHeight) * 60));
-  };
-
   return (
     <div
       ref={setNodeRef}
       data-col={date}
       onPointerDown={e => {
-        if (e.button !== 0 || e.target !== e.currentTarget) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const m = minuteAt(e);
-        setSel({a: m, b: m, y0: e.clientY, dragged: false});
-        releaseSel.current = holdDrag(() => setSel(null));
-      }}
-      onPointerMove={e =>
-        sel &&
-        setSel({
-          ...sel,
-          b: minuteAt(e),
-          dragged: sel.dragged || Math.abs(e.clientY - sel.y0) > 3,
-        })
-      }
-      onPointerUp={() => {
-        releaseSel.current?.();
-        if (!sel) return;
-        setSel(null);
-        // A click makes an event of the default length (on the half hour, or the quarter for
-        // defaults under 30 min); any drag selects whole 15-minute slots (min 15 min).
-        const [lo, hi] = slotRange(sel.a, sel.b);
-        const len = useStore.getState().data.settings.defaultEventMinutes;
-        const step = len < 30 ? 15 : 30;
-        const start = Math.min(Math.floor(sel.a / step) * step, DAY_MIN - step);
-        const draft = sel.dragged
-          ? draftAt(date, lo, hi)
-          : draftAt(date, start, start + len);
-        useUi.getState().setDraft(draft);
-      }}
-      onPointerCancel={() => {
-        releaseSel.current?.();
-        setSel(null);
+        if (e.button === 0 && e.target === e.currentTarget)
+          selectTime(e, date, hourHeight);
       }}
       className={`drop-target relative border-l border-line ${isOver ? 'is-over bg-accent/5' : ''}`}
       style={{
@@ -1101,9 +1056,8 @@ const Column = memo(function Column({
           lookups={lookups}
         />
       ))}
-      {sel?.dragged && (
-        <SelectionGhost from={sel.a} to={sel.b} hourHeight={hourHeight} />
-      )}
+      <SelectionGhost date={date} hourHeight={hourHeight} />
+      <ResizeGhost date={date} hourHeight={hourHeight} />
       {hasDraft && <DraftBlock date={date} hourHeight={hourHeight} />}
       <DropPreview date={date} hourHeight={hourHeight} lookups={lookups} />
       {isToday && <NowLine hourHeight={hourHeight} />}
@@ -1165,7 +1119,7 @@ const ReservedBlock = memo(function ReservedBlock({
     id: `reserved:${key}:${piece.start}`,
     data: {kind: 'reserved', event, piece} satisfies Drag,
   });
-  const {start, end, resizing, top, bottom} = useEdges(
+  const {resizing, shown, left, top, bottom} = useEdges(
     piece,
     hourHeight,
     'Reserved time resized',
@@ -1174,10 +1128,10 @@ const ReservedBlock = memo(function ReservedBlock({
   const openCard = () => useUi.getState().openPiece(piece);
   return (
     <div
-      className={`reserved pointer-events-none absolute right-0 left-0 ${dragged ? 'opacity-40' : ''}`}
+      className={`reserved pointer-events-none absolute right-0 left-0 ${left ? 'opacity-0' : dragged ? 'opacity-40' : ''}`}
       style={{
-        top: (start / 60) * hourHeight,
-        height: ((end - start) / 60) * hourHeight,
+        top: (shown.start / 60) * hourHeight,
+        height: ((shown.end - shown.start) / 60) * hourHeight,
       }}
     >
       <div
@@ -1242,80 +1196,170 @@ function useDragged(key: string): boolean {
   );
 }
 
+/** The event being resized by an edge, with the times it would get. */
+const useResizing = create<{
+  resizing: {event: CalendarEvent; times: EventTimes} | null;
+}>(() => ({resizing: null}));
+
 /**
- * Dragging the top or bottom edge of an event's piece, in 15-minute steps:
- * where it is while dragging, with the event's times then, committed on
- * release (if it changed).
+ * Dragging the top or bottom edge of an event's piece, in 15-minute steps,
+ * into the day before or after too: the times while dragging, what this piece
+ * covers then, and whether the event has left this day.
  */
 function useEdges(piece: EventPiece, hourHeight: number, message: string) {
-  const [preview, setPreview] = useState<{
-    edge: 'start' | 'end';
-    at: number;
-  } | null>(null);
+  const {key, event, date} = piece;
+  const resizing = useResizing(({resizing: r}) =>
+    r?.event.id === key ? r.times : null,
+  );
   const handle = (edge: 'start' | 'end') => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.button !== 0) return;
       e.stopPropagation(); // not a slot selection on the column
-      const target = e.currentTarget;
-      target.setPointerCapture(e.pointerId);
-      const col = target.closest('[data-col]')!.getBoundingClientRect();
-      const [lo, hi] = edgeLimits(piece)[edge];
-      const at = (y: number) =>
-        Math.max(lo, Math.min(hi, snap(((y - col.top) / hourHeight) * 60)));
-      const move = (ev: PointerEvent) => setPreview({edge, at: at(ev.clientY)});
-      const finish = (ev: PointerEvent | null) => {
-        release();
-        target.removeEventListener('pointermove', move);
-        target.removeEventListener('pointerup', up);
-        target.removeEventListener('pointercancel', cancel);
-        target.removeEventListener('lostpointercapture', cancel);
-        setPreview(null);
-        suppressClicks();
-        if (!ev) return; // cancelled: keep the old times
-        const next = at(ev.clientY);
-        if (next !== piece[edge])
-          updateEvent(piece.key, resizedPiece(piece, edge, next), message);
-      };
-      const up = (ev: PointerEvent) => finish(ev);
-      const cancel = () => finish(null);
-      const release = holdDrag(cancel);
-      target.addEventListener('pointermove', move);
-      target.addEventListener('pointerup', up);
-      target.addEventListener('pointercancel', cancel);
-      target.addEventListener('lostpointercapture', cancel);
+      let times: EventTimes | null = null;
+      dragOverHours(e, hourHeight, {
+        move(on, minute) {
+          const at = snap(minute);
+          // Back at midnight, the edge between two pieces is where it was.
+          const back = on === date && at === piece[edge];
+          times = back ? event : resizedTimes(piece, edge, on, at);
+          useResizing.setState({resizing: {event, times}});
+        },
+        end(result) {
+          useResizing.setState({resizing: null});
+          if (result === 'moved' && times && times !== event) {
+            const {date, start, end} = times;
+            updateEvent(key, {date, start, end}, message);
+          }
+        },
+      });
     },
     onClick: (e: ReactMouseEvent) => e.stopPropagation(),
   });
-  return {
-    start: preview?.edge === 'start' ? preview.at : piece.start,
-    end: preview?.edge === 'end' ? preview.at : piece.end,
-    resizing: preview && resizedPiece(piece, preview.edge, preview.at),
-    top: handle('start'),
-    bottom: handle('end'),
-  };
+  // While it's resized off this day the block stays, unseen: it holds the pointer.
+  const left = !!resizing && !pieceOn(resizing, date);
+  const shown = pieceOn(resizing, date) ?? piece;
+  return {resizing, shown, left, top: handle('start'), bottom: handle('end')};
+}
+
+/** The time being selected for a new event. */
+const useSelected = create<{times: EventTimes | null}>(() => ({times: null}));
+
+/**
+ * Selects time from a press on an empty slot of `date`, for a new event.
+ * A click makes one of the default length (on the half hour, or the quarter
+ * for defaults under 30 min); any drag selects whole 15-minute slots.
+ */
+function selectTime(
+  e: ReactPointerEvent<HTMLElement>,
+  date: ISODate,
+  hourHeight: number,
+) {
+  const {top} = e.currentTarget.getBoundingClientRect();
+  const from = ((e.clientY - top) / hourHeight) * 60;
+  dragOverHours(e, hourHeight, {
+    move: (to, at) =>
+      useSelected.setState({times: selectedTimes(date, from, to, at)}),
+    end(result) {
+      const {times} = useSelected.getState();
+      useSelected.setState({times: null});
+      const {setDraft} = useUi.getState();
+      if (result === 'moved' && times) {
+        const start = toMinutes(times.start);
+        setDraft(draftAt(times.date, start, start + eventLength(times)));
+      } else if (result === 'click') {
+        const length = useStore.getState().data.settings.defaultEventMinutes;
+        const step = length < 30 ? 15 : 30;
+        const start = Math.min(Math.floor(from / step) * step, DAY_MIN - step);
+        setDraft(draftAt(date, start, start + length));
+      }
+    },
+  });
+}
+
+/** The piece on `date` of `times`, if any. */
+function pieceOn(times: EventTimes | null, date: ISODate) {
+  return times ? piecesOf(times).find(p => p.date === date) : undefined;
 }
 
 function SelectionGhost({
-  from,
-  to,
+  date,
   hourHeight,
 }: {
-  from: number;
-  to: number;
+  date: ISODate;
   hourHeight: number;
 }) {
-  const [lo, hi] = slotRange(from, to);
+  const times = useSelected(s => (pieceOn(s.times, date) ? s.times : null));
+  const piece = pieceOn(times, date);
+  if (!times || !piece) return null;
   return (
     <div
-      className="pointer-events-none absolute right-1 left-0.5 z-20 rounded-md px-1.5 py-0.5 text-[11px] font-medium shadow-lg"
+      className={`pointer-events-none absolute right-1 left-0.5 z-20 rounded-md px-1.5 py-0.5 text-[11px] font-medium shadow-lg ${cutClass(piece)}`}
       style={{
-        top: (lo / 60) * hourHeight,
-        height: ((hi - lo) / 60) * hourHeight,
+        top: (piece.start / 60) * hourHeight,
+        height: ((piece.end - piece.start) / 60) * hourHeight,
         background: 'var(--color-event)',
         color: 'var(--color-on-block)',
       }}
     >
-      {fromMinutes(lo)} – {endLabel(hi)}
+      {timesLabel(times)}
+    </div>
+  );
+}
+
+/** An event being resized into this day, which has no block of it to resize. */
+function ResizeGhost({date, hourHeight}: {date: ISODate; hourHeight: number}) {
+  const resizing = useResizing(({resizing: r}) =>
+    r && pieceOn(r.times, date) && !pieceOn(r.event, date) ? r : null,
+  );
+  if (!resizing) return null;
+  return (
+    <EventGhost
+      {...resizing}
+      piece={pieceOn(resizing.times, date)!}
+      hourHeight={hourHeight}
+    />
+  );
+}
+
+/** An event with other times, drawn over its day while it's dragged. */
+function EventGhost({
+  event,
+  times,
+  piece,
+  hourHeight,
+}: {
+  event: CalendarEvent;
+  times: Pick<EventTimes, 'start' | 'end'>;
+  piece: DayPiece;
+  hourHeight: number;
+}) {
+  const top = (piece.start / 60) * hourHeight;
+  const height = Math.max(
+    ((piece.end - piece.start) / 60) * hourHeight - 1,
+    14,
+  );
+  if (isReserved(event))
+    return (
+      <div
+        data-drop-preview
+        className="reserved pointer-events-none absolute right-0 left-0 z-30 rounded-md px-1 pt-1.5 text-[10px] text-dim ring-2 ring-accent/60"
+        style={{top, height}}
+      >
+        {event.title || 'Reserved'} · {timesLabel(times)}
+      </div>
+    );
+  return (
+    <div
+      data-drop-preview
+      className={`pointer-events-none absolute right-1 left-0.5 z-30 overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg ring-2 ring-bg ${blockTextClass(height)} ${cutClass(piece)}`}
+      style={{top, height, ...eventStyle(event.color)}}
+    >
+      <BlockLabel
+        height={height}
+        title={event.title}
+        start={times.start}
+        details={timesLabel(times)}
+      />
     </div>
   );
 }
@@ -1332,7 +1376,7 @@ function DraftBlock({date, hourHeight}: {date: ISODate; hourHeight: number}) {
   const [anchor, beside] = useBeside(!piece.tail);
   const block = (
     <div
-      className={`absolute right-1 left-0.5 z-20 animate-pop-in overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg transition-[top,height] duration-150 ${blockTextClass(height)} ${look.className} ${cutClass(piece)}`}
+      className={`absolute right-1 left-0.5 z-20 animate-pop-in overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg transition-[top,height] ${blockTextClass(height)} ${look.className} ${cutClass(piece)}`}
       style={{
         top: (piece.start / 60) * hourHeight,
         height,
@@ -1467,12 +1511,12 @@ const EventBlock = memo(function EventBlock({
     id: `event:${key}:${piece.start}`,
     data: {kind: 'event', event, piece} satisfies Drag,
   });
-  const {start, end, resizing, bottom} = useEdges(
+  const {resizing, shown, left, bottom} = useEdges(
     piece,
     hourHeight,
     'Event resized',
   );
-  const height = ((end - start) / 60) * hourHeight;
+  const height = ((shown.end - shown.start) / 60) * hourHeight;
   const [anchor, beside] = useBeside(cardHere);
   const openCard = () => useUi.getState().openPiece(piece);
 
@@ -1492,11 +1536,11 @@ const EventBlock = memo(function EventBlock({
             remove: () => deleteEvent(event),
           })}
           onClick={() => !clicksSuppressed() && openCard()}
-          className={`block-interactive absolute z-10 cursor-pointer touch-manipulation overflow-hidden rounded-md px-1.5 text-[11px] ${blockTextClass(height)} ${cutClass(piece)} ${
-            dragged ? 'opacity-30' : ''
+          className={`block-interactive absolute z-10 cursor-pointer touch-manipulation overflow-hidden rounded-md px-1.5 text-[11px] ${blockTextClass(height)} ${cutClass(shown)} ${
+            left ? 'opacity-0' : dragged ? 'opacity-30' : ''
           } ${open ? 'shadow-lg ring-2 ring-bg' : ''} ${resizing ? 'resizing' : ''}`}
           style={{
-            ...blockStyle(start, end, pos, hourHeight),
+            ...blockStyle(shown.start, shown.end, pos, hourHeight),
             ...eventStyle(event.color),
           }}
         >
@@ -1612,46 +1656,34 @@ function DropPreview({
   const drag = useDropPreview(s => s.drag);
   const piece = landing?.pieces.find(here);
   if (!landing || !piece || !drag) return null;
+  if ('event' in drag)
+    return (
+      <EventGhost
+        event={drag.event}
+        times={landing}
+        piece={piece}
+        hourHeight={hourHeight}
+      />
+    );
   const {start, end} = piece;
   const height = Math.max(((end - start) / 60) * hourHeight - 1, 14);
-  if (drag.kind === 'reserved')
-    return (
-      <div
-        data-drop-preview
-        className="reserved pointer-events-none absolute right-0 left-0 z-30 rounded-md px-1 pt-1.5 text-[10px] text-dim ring-2 ring-accent/60"
-        style={{top: (start / 60) * hourHeight, height}}
-      >
-        {drag.event.title || 'Reserved'} · {timesLabel(landing)}
-      </div>
-    );
   const item =
-    drag.kind === 'alloc'
-      ? lookups.item(drag.alloc.itemId)
-      : drag.kind === 'item'
-        ? drag.item
-        : null;
-  const task = drag.kind !== 'event';
-  const title = task ? (item?.title ?? '') : drag.event.title;
+    drag.kind === 'alloc' ? lookups.item(drag.alloc.itemId) : drag.item;
+  const color = lookups.color(item);
   return (
     <div
       data-drop-preview
-      className={`pointer-events-none absolute right-1 left-0.5 z-30 overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg ring-2 ring-bg ${blockTextClass(height)} ${
-        task ? 'border-l-4 text-strong' : ''
-      } ${cutClass(piece)}`}
+      className={`pointer-events-none absolute right-1 left-0.5 z-30 overflow-hidden rounded-md border-l-4 px-1.5 text-[11px] text-strong shadow-lg ring-2 ring-bg ${blockTextClass(height)}`}
       style={{
         top: (start / 60) * hourHeight,
         height,
-        ...(drag.kind === 'event'
-          ? eventStyle(drag.event.color)
-          : {
-              background: `color-mix(in srgb, ${lookups.color(item ?? undefined)} 55%, var(--color-panel))`,
-              borderLeftColor: lookups.color(item ?? undefined),
-            }),
+        background: `color-mix(in srgb, ${color} 55%, var(--color-panel))`,
+        borderLeftColor: color,
       }}
     >
       <BlockLabel
         height={height}
-        title={title}
+        title={item?.title ?? ''}
         start={landing.start}
         details={timesLabel(landing)}
       />
