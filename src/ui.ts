@@ -1,6 +1,6 @@
 import {create} from 'zustand';
 import {todayISO} from './model/dates';
-import {fromMinutes} from './model/time';
+import {timesFrom, type EventPiece} from './model/pieces';
 import type {Recurrence} from './model/recurrence';
 import {EventColor, type ISODate, type ItemKind} from './model/types';
 import {useStore} from './store';
@@ -12,6 +12,8 @@ interface DraftModeInfo {
   allDay: boolean;
   /** It can repeat. */
   repeats: boolean;
+  /** It can end after midnight. */
+  overnight: boolean;
 }
 
 /**
@@ -19,14 +21,24 @@ interface DraftModeInfo {
  * kind is a row here, and its case where the card saves.
  */
 export const DRAFT_MODES = {
-  event: {label: 'Event', allDay: true, repeats: true},
+  event: {label: 'Event', allDay: true, repeats: true, overnight: true},
   // Time planned for an existing task.
-  block: {label: 'Time block', allDay: false, repeats: false},
+  block: {
+    label: 'Time block',
+    allDay: false,
+    repeats: false,
+    overnight: false,
+  },
   // A new task, planned on the draft's date (at its time, or untimed if all
   // day), without a due date.
-  task: {label: 'Task', allDay: true, repeats: false},
+  task: {label: 'Task', allDay: true, repeats: false, overnight: false},
   // Reserved time, labelled by the title.
-  reserved: {label: 'Reserved', allDay: false, repeats: true},
+  reserved: {
+    label: 'Reserved',
+    allDay: false,
+    repeats: true,
+    overnight: true,
+  },
 } as const satisfies Record<string, DraftModeInfo>;
 
 export type DraftMode = keyof typeof DRAFT_MODES;
@@ -83,6 +95,8 @@ interface UiState {
   openItemId: string | null;
   /** Existing event whose card is open. */
   openEventId: string | null;
+  /** Its card is beside its part after midnight, which was clicked. */
+  openTail: boolean;
   /**
    * The open event's card is being edited. Cards open read-only, like Google
    * Calendar's; ✎ makes them editable. Kept here, not in the card, so that a
@@ -121,6 +135,8 @@ interface UiState {
   openItem(id: string | null): void;
   /** Opens an event's card, read-only unless `editing`. */
   openEvent(id: string | null, editing?: boolean): void;
+  /** Opens the card of an event on the time grid, beside the piece clicked. */
+  openPiece(piece: Pick<EventPiece, 'key' | 'tail'>): void;
   openGoogle(key: string | null): void;
   setDraft(d: Draft | null): void;
   patchDraft(p: Partial<Draft>): void;
@@ -156,6 +172,7 @@ export function followEvent(from: string, to: string) {
 export const useUi = create<UiState>()((set, get) => ({
   openItemId: null,
   openEventId: null,
+  openTail: false,
   editingEvent: false,
   openGoogleKey: null,
   draft: null,
@@ -210,6 +227,10 @@ export const useUi = create<UiState>()((set, get) => ({
       openGoogleKey: null,
       draft: null,
     }),
+  openPiece: ({key, tail}) => {
+    get().openEvent(key);
+    set({openTail: tail});
+  },
   openGoogle: key =>
     set({openGoogleKey: key, openEventId: null, openItemId: null, draft: null}),
   setDraft: draft =>
@@ -254,14 +275,12 @@ export const useUi = create<UiState>()((set, get) => ({
 export function draftAt(
   date: ISODate,
   start: number,
-  end?: number,
+  end = start + 60,
   allDay = false,
 ): Draft {
   return {
     mode: 'event',
-    date,
-    start: fromMinutes(start),
-    end: fromMinutes(end ?? start + 60),
+    ...timesFrom(date, start, end - start),
     allDay,
     title: '',
     notes: '',
@@ -271,15 +290,9 @@ export function draftAt(
 
 /** A draft starting at the next full hour (today by default), with the default event length. */
 export function nextHourDraft(date: ISODate = todayISO()): Draft {
-  const start = Math.min(new Date().getHours() + 1, 22) * 60;
-  return draftAt(
-    date,
-    start,
-    Math.min(
-      start + useStore.getState().data.settings.defaultEventMinutes,
-      24 * 60 - 1,
-    ),
-  );
+  const start = Math.min(new Date().getHours() + 1, 23) * 60;
+  const length = useStore.getState().data.settings.defaultEventMinutes;
+  return draftAt(date, start, start + length);
 }
 
 /**

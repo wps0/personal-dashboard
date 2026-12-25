@@ -231,17 +231,8 @@ Each day box is a hybrid of three parts:
   - **Drawn with diagonal hatching** on the calendar. Events can still go
     there. It takes capacity, like an event (each minute once). The month
     view leaves it out.
-  - **Can end after midnight:** an end before the start ends the next day
-    (sleep). It's drawn at the end of its day and the start of the next.
-    Only reserved time can: on another tab of the create card it ends at
-    midnight, and its own card doesn't make it an event.
-    Either piece can be dragged: the whole event moves, keeping its length,
-    and may start or stop running past midnight (a block within a day can
-    slide past it too). Each piece's edges resize it, the ones at midnight
-    included: the evening's top dragged down to midnight starts it at 00:00
-    the next day, the morning's bottom dragged up to midnight ends it at
-    00:00, and the edges between the two pieces end it, or start it, on
-    that piece's day. It stays under a day long.
+  - **Can end after midnight** (sleep), like any event (see Events past
+    midnight in 3.4).
   - **The block's label** (top right, above events) is its handle: drag it
     to move the block, also to another day or past midnight; drag the
     block's top or bottom edge to resize it. Like any repeating event dragged on the calendar,
@@ -428,6 +419,21 @@ and details, as tabs in the side panel.
     tiny drag gives a 15-minute event. Either opens a floating quick-create card next to the
     selection, not a modal.
   - Click the all-day row for an all-day event.
+  - **Events past midnight:** any event of ours, reserved time included, may
+    end the next day (a party 22:00–02:00): an end before the start means
+    that, and the card says which day it ends on. It stays under a day long.
+    It's drawn as one event in two pieces, at the end of its day and the
+    start of the next, also across a week's edge (`model/pieces.ts`); each
+    day's capacity counts its own piece. Month, the phone's agenda and a
+    repeating event's rule go by the day it starts.
+    Either piece can be dragged: the whole event moves, keeping its length,
+    and may start or stop running past midnight. Each piece's edges resize
+    it, the ones at midnight included: an event's evening bottom dragged up
+    ends it that evening, its morning bottom dragged up to midnight ends it
+    at 00:00, and reserved time's top edges move its start the same way.
+    Clicking either piece opens the card beside it.
+    Time planned for a task stays within its day: on the Time block and Task
+    tabs such a time ends at midnight.
   - The quick-create card has **Event | Time block | Task | Reserved** tabs,
     like Google Calendar's, between the title (or task search) and the rest of
     the card. The tabs come from one table (`DRAFT_MODES` in `ui.ts`: label,
@@ -462,7 +468,7 @@ and details, as tabs in the side panel.
   - Click an event for its card; click a session for the task overlay.
   - **The event card opens read-only,** like Google Calendar's: ✎, delete
     and × at the top, then the colour and title, when ("Tuesday 10 November
-    · 19:00 – 20:30", "(the next day)" for sleep past midnight), how it
+    · 19:00 – 20:30", "(the next day)" for one past midnight), how it
     repeats ("Every weekday (Monday to Friday)") and the description, with
     its line breaks. **✎** (or **e**) makes it editable, with the cursor in
     the title; changes apply as they're made, and **Done** goes back to
@@ -486,8 +492,8 @@ and details, as tabs in the side panel.
       card); **Plan it for this task** puts a session for it at the event's
       time. It needs a time.
     - The event goes either way. For a repeating event, only that day's
-      occurrence changes and the rest keep repeating. Reserved time past
-      midnight (sleep) can't become planned time.
+      occurrence changes and the rest keep repeating. An event past
+      midnight can't become planned time.
     - A task's session goes back to an event of its own from the task card
       (its sessions' calendar icon, not once done): an event named after
       the task, at the session's time, or all day without one; the task
@@ -578,8 +584,9 @@ double-clicking one in the project panel, opens an overlay with:
   current time and moves to what's typed as it's typed. The mouse over the
   list only highlights: Enter keeps the typed time, unless the arrow keys
   chose one from the list. An end's list counts from the start and shows
-  the length; an end typed before the start, or text that isn't a time,
-  goes back.
+  the length, going on past midnight for an event; an end typed before the
+  start is the next day's for an event, and goes back otherwise, like text
+  that isn't a time.
   **An end can be 00:00**, the end of the day: the list's last entry, or
   typed as 0, 00:00, 24 or 24:00. It's stored as 23:59, as before (a time
   of day can't be 24:00), and counted as midnight everywhere (lengths,

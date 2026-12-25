@@ -30,7 +30,8 @@ import {plannedWork, targetKey, weekHours, weekTarget} from './model/work';
 import {useStore} from './store';
 import {withUndo} from './toast';
 import {meetingHours, taskFromMeeting, type Proposal} from './usos/usos';
-import {endMinutes, fromMinutes, showEnd, toMinutes} from './model/time';
+import {timesFrom} from './model/pieces';
+import {endMinutes, showEnd, toMinutes} from './model/time';
 
 /**
  * User-level operations, all undoable with Ctrl+Z. Direct manipulation (drag,
@@ -300,20 +301,13 @@ export function setEventKind(
 export function sessionToEvent(alloc: Allocation) {
   const item = s().data.items.find(i => i.id === alloc.itemId);
   const title = item?.title ?? 'Untitled';
-  const {start} = alloc;
+  // All day without a time.
+  const start = toMinutes(alloc.start ?? '09:00');
+  const length = alloc.start ? Math.round(alloc.plannedHours * 60) : 60;
   withUndo(`“${title}” on ${formatMedium(alloc.date)} is now an event`, () => {
     s().addEvent({
-      date: alloc.date,
-      start: start ?? '09:00',
-      end: start
-        ? fromMinutes(
-            Math.min(
-              toMinutes(start) + Math.round(alloc.plannedHours * 60),
-              24 * 60 - 1,
-            ),
-          )
-        : '10:00',
-      allDay: !start,
+      ...timesFrom(alloc.date, start, length),
+      allDay: !alloc.start,
       title,
     });
     s().deleteAllocation(alloc.id);
