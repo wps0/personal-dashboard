@@ -17,7 +17,13 @@ import {ToPlanCard} from '../components/to_plan_card';
 import {Select} from '../components/ui/select';
 import {WorkCard} from '../components/work_card';
 import {fmtDuration, URGENCY_CLASS} from '../format';
-import {useLookups, useToday, useWeekStart, type Lookups} from '../hooks';
+import {
+  useDaySessions,
+  useLookups,
+  useToday,
+  useWeekStart,
+  type Lookups,
+} from '../hooks';
 import {
   addDays,
   countdown,
@@ -282,6 +288,7 @@ function Planned({
   const allocations = useStore(s => s.data.allocations);
   const items = useStore(s => s.data.items);
   const projects = useStore(s => s.data.projects);
+  const daySessions = useDaySessions();
   const lookups = useLookups();
   const today = useToday();
   const missed = useMemo(
@@ -292,11 +299,11 @@ function Planned({
     () =>
       days.map(d => ({
         date: d,
-        allocs: allocations
+        allocs: daySessions
           .filter(a => a.date === d)
           .sort((a, b) => (a.start ?? '99').localeCompare(b.start ?? '99')),
       })),
-    [allocations, days],
+    [daySessions, days],
   );
 
   return (

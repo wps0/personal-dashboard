@@ -12,6 +12,7 @@ import {GroupSelect} from './group_select';
 import {Modal} from './modal';
 import {SuggestSessions} from './suggest_sessions';
 import {countdown, dayName, formatMedium, shortDate} from '../model/dates';
+import {isPick, sessionDay} from '../model/picks';
 import {endMinutes, fromMinutes, toMinutes} from '../model/time';
 import {useToday} from '../hooks';
 import {
@@ -336,6 +337,8 @@ function compactDate(d: ISODate, today: ISODate): string {
 
 function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
   const missed = !alloc.done && alloc.date < today;
+  // It has a week, but no day or time yet.
+  const pick = isPick(alloc);
   const {start} = alloc;
   // A timed session's end: its start plus its planned length.
   const end =
@@ -364,20 +367,24 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
           value={alloc.date}
           onChange={date => date && updateSession(alloc.id, {date})}
           variant="ghost"
-          format={d => compactDate(d, today)}
+          format={d => (pick ? sessionDay(alloc) : compactDate(d, today))}
           className={missed ? 'text-danger' : ''}
         />
       </td>
       <td className="px-1">
         <span className="flex flex-wrap items-center">
-          <TimeSelect
-            value={start ?? '--:--'}
-            // Moving the start keeps the length: the end moves along.
-            onChange={t => t !== '--:--' && updateSession(alloc.id, {start: t})}
-            variant="ghost"
-            className="w-fit"
-            ariaLabel="Start time"
-          />
+          {!pick && (
+            <TimeSelect
+              value={start ?? '--:--'}
+              // Moving the start keeps the length: the end moves along.
+              onChange={t =>
+                t !== '--:--' && updateSession(alloc.id, {start: t})
+              }
+              variant="ghost"
+              className="w-fit"
+              ariaLabel="Start time"
+            />
+          )}
           {start && end ? (
             <>
               <span className="px-0.5 text-dim">–</span>
@@ -438,7 +445,7 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
       </td>
       <td className="px-1 text-right whitespace-nowrap">
         {/* Back to an event of its own: not once done, its hours spent. */}
-        {!alloc.done && (
+        {!alloc.done && !pick && (
           <button
             className="icon-btn invisible h-6 w-6 group-focus-within:visible group-hover:visible pointer-coarse:visible"
             onClick={() => sessionToEvent(alloc)}

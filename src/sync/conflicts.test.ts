@@ -91,6 +91,13 @@ group('describe', () => {
       local: 'Yes',
       remote: 'No',
     });
+    Object.assign(alloc, {date: '2026-10-18', forWeek: true});
+    expect(
+      describe(
+        {path: ['allocations', alloc.id, 'plannedHours'], local: 2, remote: 3},
+        data,
+      ).what,
+    ).toBe(`Session in the week of 12 Oct of “${item.title}”`);
   });
 
   it('describes the work log', () => {

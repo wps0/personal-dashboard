@@ -1,16 +1,17 @@
 import {ChevronDown} from 'lucide-react';
 import {useMemo, useState} from 'react';
-import {planSession} from '../actions';
-import {PLAN_DAYS, PLAN_LENGTHS} from '../config';
+import {placePick, planSession} from '../actions';
+import {PLAN_LENGTHS} from '../config';
 import {fmtDuration, URGENCY_CLASS} from '../format';
-import {useFreeHours, useLookups, useToday} from '../hooks';
-import {addDays, countdown} from '../model/dates';
+import {useFreeHours, useLookups, usePlanDays, useToday} from '../hooks';
+import {countdown} from '../model/dates';
+import {weekOf} from '../model/picks';
 import {
   backlogItems,
   defaultAllocationHours,
   urgency,
 } from '../model/selectors';
-import type {ISODate, Item} from '../model/types';
+import type {Allocation, ISODate, Item} from '../model/types';
 import {href} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
@@ -18,35 +19,31 @@ import {relativeDay} from './phone/parts';
 import {Popover, PopoverContent, PopoverTrigger} from './ui/popover';
 
 /** How long, and which day; each day says how much room it has. */
-function PlanMenu({
+export function PlanMenu({
   item,
   remaining,
+  pick,
   onDone,
 }: {
   item: Item;
   remaining?: number;
+  /** What to give a day of, when it's picked for a week already. */
+  pick?: Allocation;
   onDone(): void;
 }) {
   const today = useToday();
   const [hours, setHours] = useState(() => defaultAllocationHours(remaining));
-  const days = useMemo(
-    () => Array.from({length: PLAN_DAYS}, (_, i) => addDays(today, i)),
-    [today],
-  );
+  const days = usePlanDays(pick && weekOf(pick.date));
   const free = useFreeHours(days);
   // The task's own default too, when it isn't one of the usual lengths.
   const lengths = PLAN_LENGTHS.includes(hours)
     ? PLAN_LENGTHS
     : [...PLAN_LENGTHS, hours].sort((a, b) => a - b);
   const plan = (d: ISODate) => {
-    planSession(
-      item.id,
-      d,
-      hours,
-      `Planned “${item.title}” for ${relativeDay(d, today).replace(/^T/, 't')}`,
-      // The day may not be among the ones Home shows, so say where it went.
-      {quiet: false},
-    );
+    const message = `Planned “${item.title}” for ${relativeDay(d, today).replace(/^To/, 'to')}`;
+    if (pick) placePick(pick, d, hours, {message});
+    // The day may not be among the ones Home shows, so say where it went.
+    else planSession(item.id, d, hours, message, {quiet: false});
     onDone();
   };
   return (

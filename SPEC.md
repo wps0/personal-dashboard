@@ -38,7 +38,7 @@ Area            e.g. University, Work, Personal, Side projects
          ├─ title, dueDate?, heldOn? (class date), estimateHours?, status, notes (markdown)
          ├─ source?   { kind: 'usos', eventId }  (for auto-created items)
          ├─ groupId?  one of its project's groups
-         └─ Allocation[]   { date, start?, plannedHours, done, actualHours }
+         └─ Allocation[]   { date, start?, plannedHours, done, actualHours, forWeek? }
 
 CalendarEvent   { kind (event | reserved), date, start, end, title, notes, recurrence?, skippedDates[], seriesId?, seriesDate? }   local in v1; Google Calendar in v2
 WorkSpan        { date, start, end, note?, hours? }   the work log: time actually worked; hours alone (start and end empty) when logged without a time slot
@@ -55,6 +55,10 @@ WorkSpan        { date, start, end, note?, hours? }   the work log: time actuall
 
 - **Allocations.** An item can be split across several days (e.g. 1h today,
   1h tomorrow). Each allocation is a separate block in the week grid.
+- **Picks.** An allocation can be for a week, with no day yet (`forWeek`;
+  its `date` is then the week's Sunday). It counts in its week, not on any
+  day, and a task whose hours are only picked still needs time. Planning the
+  task on a day of that week uses up its pick first.
 - **Actuals.** Checking off an allocation logs `actualHours = plannedHours`.
   You can edit the number if it differed.
 - **Item completion** is independent of its allocations. An item is done only
@@ -261,6 +265,13 @@ Each day box is a hybrid of three parts:
     and isn't planned, and the tasks to spend it on, the ones due first. A
     project's hours don't change as they're planned ("2h of 5h 30m"). What's
     due in the week is always there, and its projects come first.
+    **+ 5h 30m** on a task picks it for the week, before it has a day. The
+    total counts it, in a lighter part of the bar, so you see when the week
+    is full before placing anything.
+    **No day yet**, beside the list, holds what's picked until it's placed or
+    dropped (×): drag it onto a day, or **Place** it from a menu of lengths
+    and days. Either plans up to 2h (the menu can say another length) and
+    keeps the rest there. A session dragged onto the box goes back to it.
     The rest of the backlog is folded under **Other tasks**: open items that
     still need time on the plan. For items with an
     estimate, that is while spent + planned hours are below the estimate; for
@@ -283,8 +294,12 @@ Each day box is a hybrid of three parts:
     there.
   - **Missed** sessions are at the top with **Today** and **Tomorrow**
     (one tap moves one) and ⋯ for another day or removing it.
-  - **To plan** lists what the week needs, then the rest of the backlog with
-    a filter by area, with Plan on each task.
+  - **To plan** lists what the week needs, where one tap picks a task
+    (**+ 5h 30m**) and the next places it (**Place**), then the rest of the
+    backlog with a filter by area and Plan on each task: a day, or the week
+    with no day yet.
+  - **No day yet** is above the days, with **Place** on each task. **+ plan**
+    on a day lists those first.
 
 - **Week picker.** Click the "W41 5 Oct – 11 Oct" label and pick any date to
   jump to its week (`#/week/<monday>`). A link to any other day opens the week

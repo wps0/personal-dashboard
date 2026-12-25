@@ -30,6 +30,7 @@ import {
   type DayCapacity,
 } from './model/capacity';
 import {todayISO} from './model/dates';
+import {isPick, lastDay, weekOf} from './model/picks';
 
 function uid() {
   return crypto.randomUUID();
@@ -76,6 +77,7 @@ interface Actions {
   deleteItem(id: string): void;
   deleteItems(ids: string[]): void;
 
+  /** Hours picked for the week of `date` are used up first. */
   addAllocation(
     itemId: string,
     date: ISODate,
@@ -83,6 +85,13 @@ interface Actions {
     start?: string,
   ): string;
   updateAllocation(id: string, patch: Partial<Omit<Allocation, 'id'>>): void;
+  /** Picks a task for the week starting on `monday`, or adds to its pick. */
+  addPick(itemId: string, monday: ISODate, hours: number): void;
+  /**
+   * Gives `hours` of a pick a day, and a time with `start`; the rest of it
+   * keeps waiting for one.
+   */
+  placePick(id: string, date: ISODate, hours: number, start?: string): void;
   toggleAllocation(id: string): void;
   deleteAllocation(id: string): void;
 
@@ -154,6 +163,25 @@ function withDay(
   if (day.delta === undefined && day.override === undefined) delete next[date];
   else next[date] = day;
   return next;
+}
+
+/** The sessions once `hours` of what's picked of a task that week have a day. */
+function withoutPicked(
+  allocations: Allocation[],
+  itemId: string,
+  date: ISODate,
+  hours: number,
+): Allocation[] {
+  const end = lastDay(weekOf(date));
+  let left = hours;
+  return allocations.flatMap(a => {
+    if (left <= 0 || a.itemId !== itemId || a.date !== end || !isPick(a))
+      return [a];
+    const rest = a.plannedHours - left;
+    left -= a.plannedHours;
+    // In whole minutes, as lengths are.
+    return Math.round(rest * 60) > 0 ? [{...a, plannedHours: rest}] : [];
+  });
 }
 
 export const useStore = create<State>()((set, get) => {
@@ -362,7 +390,7 @@ export const useStore = create<State>()((set, get) => {
       const id = uid();
       update(d => ({
         allocations: [
-          ...d.allocations,
+          ...withoutPicked(d.allocations, itemId, date, plannedHours),
           createMessage(pb.AllocationSchema, {
             id,
             itemId,
@@ -374,8 +402,69 @@ export const useStore = create<State>()((set, get) => {
       }));
       return id;
     },
+    addPick: (itemId, monday, hours) =>
+      update(d => {
+        const date = lastDay(monday);
+        const pick = d.allocations.find(
+          a => a.itemId === itemId && a.date === date && isPick(a),
+        );
+        if (pick)
+          return {
+            allocations: patchById(d.allocations, pick.id, {
+              plannedHours: pick.plannedHours + hours,
+            }),
+          };
+        return {
+          allocations: [
+            ...d.allocations,
+            createMessage(pb.AllocationSchema, {
+              id: uid(),
+              itemId,
+              date,
+              plannedHours: hours,
+              forWeek: true,
+            }),
+          ],
+        };
+      }),
     updateAllocation: (id, patch) =>
-      update(d => ({allocations: patchById(d.allocations, id, patch)})),
+      update(d => ({
+        allocations: patchById(
+          d.allocations,
+          id,
+          // A pick with a day or a time is a session like any other.
+          'date' in patch || patch.start
+            ? {...patch, forWeek: undefined}
+            : patch,
+        ),
+      })),
+    placePick: (id, date, hours, start) =>
+      update(d => {
+        const pick = d.allocations.find(a => a.id === id);
+        if (!pick) return {};
+        const rest = pick.plannedHours - hours;
+        if (Math.round(rest * 60) <= 0)
+          return {
+            allocations: patchById(d.allocations, id, {
+              date,
+              start,
+              plannedHours: hours,
+              forWeek: undefined,
+            }),
+          };
+        return {
+          allocations: [
+            ...patchById(d.allocations, id, {plannedHours: rest}),
+            createMessage(pb.AllocationSchema, {
+              id: uid(),
+              itemId: pick.itemId,
+              date,
+              plannedHours: hours,
+              start,
+            }),
+          ],
+        };
+      }),
     toggleAllocation: id =>
       update(d => ({
         allocations: d.allocations.map(a =>
@@ -383,7 +472,19 @@ export const useStore = create<State>()((set, get) => {
             ? a
             : a.done
               ? {...a, done: false, actualHours: undefined}
-              : {...a, done: true, actualHours: a.plannedHours},
+              : {
+                  ...a,
+                  done: true,
+                  actualHours: a.plannedHours,
+                  // A pick was done on the day it's ticked off, in its week.
+                  ...(isPick(a) && {
+                    date:
+                      weekOf(todayISO()) === weekOf(a.date)
+                        ? todayISO()
+                        : a.date,
+                    forWeek: undefined,
+                  }),
+                },
         ),
       })),
     deleteAllocation: id =>
