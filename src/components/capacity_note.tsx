@@ -69,7 +69,7 @@ export function CapacityNote({
         )}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2.5">
           <label className="flex items-center gap-2">
-            Your own, for every week
+            Override
             <HoursInput
               optional
               value={own}

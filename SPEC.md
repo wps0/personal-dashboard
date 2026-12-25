@@ -776,7 +776,7 @@ each project is due.
 - **Areas** can be left out of the hours, and of the capacity (kept on this
   device); their rows are dimmed.
 - **A week** (`#/plan/<monday>`) opens in a panel: what's due, the hours by
-  project, and a link to the Week page. If it's overallocated, also what can
+  project, and a link to the Week page. If it's over capacity, also what can
   wait: up to 3 projects with nothing due within 5 weeks after it, and the
   hours the week gains if they start a week later. One click does that.
 - Quarter, Semester (at first) or Year; the arrows and `j` / `k` move by four
