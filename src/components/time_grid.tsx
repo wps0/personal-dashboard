@@ -45,7 +45,7 @@ import {
 } from '../hooks';
 import {plannedOnDay} from '../model/capacity';
 import {dayName} from '../model/dates';
-import {onDays} from '../model/picks';
+import {isPick, onDays} from '../model/picks';
 import {eventsByDay, shownEvent} from '../model/recurrence';
 import {
   datesOf,
@@ -65,6 +65,7 @@ import {
   committedHours,
   defaultAllocationHours,
   dueByDay,
+  hoursOnDay,
   isItemDone,
 } from '../model/selectors';
 import {
@@ -105,7 +106,9 @@ import {DraftEditor, EventEditor, useDraftLook} from './event_editor';
 import {BlockLabel, blockTextClass} from './block_label';
 import {Popover, PopoverAnchor, PopoverContent, useBeside} from './ui/popover';
 import {
+  backToWeek,
   deleteEvent,
+  placePick,
   planSession,
   removeSession,
   toggleSession,
@@ -125,6 +128,8 @@ interface Props {
 }
 
 type Drag =
+  /** A task from beside the grid: dropped, it makes a session. */
+  | {kind: 'item'; item: Item; remaining?: number}
   | {kind: 'alloc'; alloc: Allocation}
   /** A task's deadline: dropped, it makes a session (the deadline stays). */
   | {kind: 'due'; item: Item; hours: number}
@@ -157,7 +162,9 @@ const DAY_MIN = 24 * 60;
 
 /** A dragged block's length in minutes; an all-day event becomes an hour. */
 function dragLength(drag: Drag): number {
-  if (drag.kind === 'alloc') return Math.round(drag.alloc.plannedHours * 60);
+  if (drag.kind === 'item')
+    return Math.round(defaultAllocationHours(drag.remaining) * 60);
+  if (drag.kind === 'alloc') return Math.round(hoursOnDay(drag.alloc) * 60);
   if (drag.kind === 'due') return Math.round(drag.hours * 60);
   return drag.piece ? eventLength(drag.event) : 60;
 }
@@ -325,11 +332,20 @@ export function TimeGridDnd({
     const target = e.over?.id;
     if (!drag || typeof target !== 'string') return;
     const [zone, date] = target.split('|');
+    if (zone === 'tray') {
+      // Back beside the grid: planned for that week, on no day.
+      if (drag.kind === 'alloc') backToWeek(drag.alloc, date);
+      return;
+    }
     if (zone === 'strip') {
       // Reserved time always has a time.
       if (drag.kind === 'reserved') return;
-      if (drag.kind === 'alloc')
+      if (drag.kind === 'alloc' && isPick(drag.alloc))
+        placePick(drag.alloc, date, hoursOnDay(drag.alloc));
+      else if (drag.kind === 'alloc')
         updateSession(drag.alloc.id, {date, start: undefined});
+      else if (drag.kind === 'item')
+        planSession(drag.item.id, date, defaultAllocationHours(drag.remaining));
       else if (drag.kind === 'due')
         planSession(drag.item.id, date, drag.hours, 'Planned', {quiet: false});
       else updateEvent(drag.event.id, {date, allDay: true});
@@ -338,8 +354,21 @@ export function TimeGridDnd({
     // Lands where the preview showed it: same pointer position, same math.
     const start = dropStart(date, drag);
     if (start === null) return;
-    if (drag.kind === 'alloc') {
+    if (drag.kind === 'alloc' && isPick(drag.alloc)) {
+      placePick(drag.alloc, date, hoursOnDay(drag.alloc), {
+        message: 'Time block added',
+        start: fromMinutes(start),
+      });
+    } else if (drag.kind === 'alloc') {
       updateSession(drag.alloc.id, {date, start: fromMinutes(start)});
+    } else if (drag.kind === 'item') {
+      planSession(
+        drag.item.id,
+        date,
+        defaultAllocationHours(drag.remaining),
+        'Time block added',
+        {start: fromMinutes(start)},
+      );
     } else if (drag.kind === 'due') {
       planSession(drag.item.id, date, drag.hours, 'Time block added', {
         quiet: false,
@@ -1589,7 +1618,7 @@ function DropPreview({
   const item =
     drag.kind === 'alloc'
       ? lookups.item(drag.alloc.itemId)
-      : drag.kind === 'due'
+      : drag.kind === 'item' || drag.kind === 'due'
         ? drag.item
         : null;
   const task = drag.kind !== 'event';
@@ -1633,7 +1662,7 @@ function DragGhost({drag}: {drag: Drag}) {
       </div>
     );
   const item =
-    drag.kind === 'due'
+    drag.kind === 'item' || drag.kind === 'due'
       ? drag.item
       : drag.kind === 'alloc'
         ? lookups.item(drag.alloc.itemId)
