@@ -163,17 +163,30 @@ describe('what a week needs', () => {
 
 describe('how full a week is', () => {
   const past = [session('a', '2026-09-29', 10, true)];
+  const load = (
+    allocations: AppData['allocations'],
+    today: string,
+    week: string,
+    free: number,
+    settings: Partial<AppData['settings']> = {},
+  ) =>
+    weekLoad(
+      {allocations, settings: {...emptyData().settings, ...settings}},
+      today,
+      week,
+      free,
+    );
 
   it('goes by the hours you usually spend', () => {
     const now = [session('a', TODAY, 3), session('a', NEXT, 2)];
-    expect(weekLoad([...past, ...now], TODAY, WEEK, 40)).toEqual({
+    expect(load([...past, ...now], TODAY, WEEK, 40)).toEqual({
       hours: 3,
       picked: 0,
       room: 10,
       by: 'usual',
     });
     const pick = {...session('a', '2026-10-11', 4), forWeek: true};
-    expect(weekLoad([...past, pick], TODAY, WEEK, 40)).toMatchObject({
+    expect(load([...past, pick], TODAY, WEEK, 40)).toMatchObject({
       hours: 4,
       picked: 4,
     });
@@ -181,17 +194,36 @@ describe('how full a week is', () => {
 
   it('goes by the free time when that’s less, or all there is', () => {
     const done = [session('a', '2026-10-06', 2, true)];
-    expect(weekLoad([...past, ...done], TODAY, WEEK, 5)).toEqual({
+    expect(load([...past, ...done], TODAY, WEEK, 5)).toEqual({
       hours: 2,
       picked: 0,
       room: 7,
       by: 'free',
     });
-    expect(weekLoad([], TODAY, NEXT, 40).by).toBe('free');
+    expect(load([], TODAY, NEXT, 40).by).toBe('free');
+  });
+
+  it('goes by your own number first, whatever the calendar leaves', () => {
+    const settings = {
+      planCapacity: 20,
+      weekCapacity: {
+        [NEXT]: create(pb.WeekCapacitySchema, {hours: 6, note: 'Exams'}),
+      },
+    };
+    expect(load(past, TODAY, NEXT, 4, settings)).toMatchObject({
+      room: 6,
+      by: 'own',
+      note: 'Exams',
+    });
+    expect(load(past, TODAY, WEEK, 4, settings)).toMatchObject({
+      room: 20,
+      by: 'own',
+      note: undefined,
+    });
   });
 
   it('has no measure for a past week without usual hours', () => {
-    expect(weekLoad([], TODAY, '2026-09-28', 0)).toEqual({
+    expect(load([], TODAY, '2026-09-28', 0)).toEqual({
       hours: 0,
       picked: 0,
       room: undefined,

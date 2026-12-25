@@ -47,6 +47,7 @@ import {
   type PlanWeek,
 } from '../model/horizon';
 import type {ISODate} from '../model/types';
+import {everyWeekCapacity} from '../model/week_capacity';
 import {href, navigate} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
@@ -75,7 +76,7 @@ function usePlan(from: ISODate, n: number, moving: MovedProject | null) {
       return !area || !hidden.includes(area);
     });
     const usual = usualHours(sessions, today);
-    const capacity = planCapacity ?? usual;
+    const capacity = everyWeekCapacity({planCapacity}, usual);
     const weeks = planWeeks(counted, areas, from, n, capacity, own);
     return {
       today,
