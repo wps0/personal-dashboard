@@ -45,7 +45,7 @@ export function ProgressRing({percent, color, size = 56, stroke = 5}: Props) {
         strokeDasharray={`${(shown / 100) * c} ${c}`}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
         style={{
-          transition: 'stroke-dasharray 700ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+          transition: 'stroke-dasharray 250ms cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
       <text

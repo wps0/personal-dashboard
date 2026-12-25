@@ -487,7 +487,7 @@ function AddButton({day}: {day: ISODate}) {
   return (
     <button
       aria-label="New event, time block or task"
-      className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-xl transition-[bottom] duration-200 active:scale-95"
+      className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-xl transition-[bottom] active:scale-95"
       style={{bottom}}
       onClick={() => useUi.getState().setDraft(nextHourDraft(day))}
     >

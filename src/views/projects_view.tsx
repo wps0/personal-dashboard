@@ -172,7 +172,7 @@ function AreaSection(props: {
         ) : (
           <button
             onClick={() => setAdding(true)}
-            className="min-h-[82px] rounded-lg border border-dashed border-line text-dim transition-colors duration-150 hover:border-accent/50 hover:bg-raised/40 hover:text-fg"
+            className="min-h-[82px] rounded-lg border border-dashed border-line text-dim transition-colors hover:border-accent/50 hover:bg-raised/40 hover:text-fg"
           >
             + project
           </button>
@@ -193,7 +193,7 @@ const ProjectCard = memo(function ProjectCard(props: {
   return (
     <a
       href={href({name: 'projects', id: selected ? undefined : project.id})}
-      className={`flex items-center gap-3 rounded-lg border p-3 transition-[background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:bg-raised hover:shadow-lg hover:shadow-black/20 active:translate-y-0 active:scale-[0.99] ${
+      className={`flex items-center gap-3 rounded-lg border p-3 transition-[background-color,border-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-raised hover:shadow-lg hover:shadow-black/20 active:translate-y-0 active:scale-[0.99] ${
         selected
           ? 'border-accent bg-raised'
           : 'border-line bg-panel hover:border-accent/50'

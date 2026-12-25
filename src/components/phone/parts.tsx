@@ -35,7 +35,7 @@ export function Tick({
       className="flex h-11 w-11 shrink-0 items-center justify-center"
     >
       <span
-        className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-colors duration-150 ${checked ? 'border-ok bg-ok text-bg' : 'border-dim'}`}
+        className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-colors ${checked ? 'border-ok bg-ok text-bg' : 'border-dim'}`}
       >
         {checked && <Check size={16} strokeWidth={3} aria-hidden />}
       </span>

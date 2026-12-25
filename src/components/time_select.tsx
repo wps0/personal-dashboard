@@ -157,7 +157,7 @@ function TimeSelectImpl({
     <Popover open={open} onOpenChange={o => !o && close()}>
       <PopoverAnchor asChild>
         <span
-          className={`inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-2 transition-colors duration-150 ${
+          className={`inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-2 transition-colors ${
             variant === 'ghost'
               ? 'hover:bg-raised focus-within:bg-raised'
               : 'border border-line bg-raised hover:border-dim/50'
@@ -211,7 +211,7 @@ function TimeSelectImpl({
             size={14}
             aria-hidden
             // Phones: the list opens on a tap; the room goes to the time.
-            className={`shrink-0 text-dim transition-transform duration-200 max-sm:hidden ${open ? 'rotate-180' : ''}`}
+            className={`shrink-0 text-dim transition-transform max-sm:hidden ${open ? 'rotate-180' : ''}`}
           />
         </span>
       </PopoverAnchor>

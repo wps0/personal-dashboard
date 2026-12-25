@@ -117,7 +117,7 @@ export function App() {
               href={href(p.route)}
               aria-current={p.route.name === route.name ? 'page' : undefined}
               title={`${p.label} (${i + 1})`}
-              className={`flex shrink-0 items-center rounded-md px-2.5 py-1 transition-colors duration-150 ${p.route.name === route.name ? 'bg-raised text-strong' : 'text-dim hover:bg-raised/60 hover:text-fg'}`}
+              className={`flex shrink-0 items-center rounded-md px-2.5 py-1 transition-colors ${p.route.name === route.name ? 'bg-raised text-strong' : 'text-dim hover:bg-raised/60 hover:text-fg'}`}
             >
               {p.label}
             </a>
@@ -140,8 +140,7 @@ export function App() {
         </button>
         {themeButton}
       </header>
-      {/* Keyed by page so switching tabs fades the new page in. */}
-      <main key={route.name} className="min-h-0 flex-1 animate-fade-in">
+      <main className="min-h-0 flex-1">
         {!hasAreas && route.name !== 'settings' ? (
           <Welcome />
         ) : (
