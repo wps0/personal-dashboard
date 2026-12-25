@@ -120,15 +120,17 @@ export function TodayView() {
 }
 
 /** This month so far against the whole of the last: climbs, flashed, hardest. */
-function MonthSoFar({data}: {data: ClimbData}) {
+export function MonthSoFar({data}: {data: ClimbData}) {
   const system = systemOf(settingsOf(data));
   const month = today().slice(0, 7);
   const [y, m] = month.split('-').map(Number);
   const prev =
     m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
-  const day = Number(today().slice(8));
   const now = monthStats(data, month, system);
-  // Last month up to the same day, so early in a month isn't a drop.
+  // Last month up to the same day, so early in a month isn't a drop; it may
+  // be the shorter one.
+  const lastDay = new Date(y, m - 1, 0).getDate();
+  const day = Math.min(Number(today().slice(8)), lastDay);
   const was = monthStats(data, prev, system, day);
   if (!now.sessions && !was.sessions) return null;
   const short = `by ${day} ${monthName(Number(prev.slice(5)) - 1).slice(0, 3)}`;
