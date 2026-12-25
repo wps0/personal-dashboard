@@ -81,12 +81,15 @@ export function SessionRow({
 export function ToPlanRow({
   item,
   remaining,
+  ask,
   lookups,
   today,
 }: {
   item: Item;
   /** Hours of its estimate not planned yet; none without an estimate. */
   remaining?: number;
+  /** Hours its week needs, shown instead. */
+  ask?: number;
   lookups: Lookups;
   today: ISODate;
 }) {
@@ -108,7 +111,9 @@ export function ToPlanRow({
               due {countdown(item.dueDate, today)} ·{' '}
             </span>
           )}
-          {remaining !== undefined && `${fmtDuration(remaining)} to plan · `}
+          {ask
+            ? `${fmtDuration(ask)} this week · `
+            : remaining !== undefined && `${fmtDuration(remaining)} to plan · `}
           {lookups.project(item.projectId)?.name}
         </div>
       </button>

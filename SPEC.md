@@ -253,11 +253,19 @@ Each day box is a hybrid of three parts:
 - **Overdue tray.** Unfinished allocations from past days move to a "missed"
   tray that is visible on today, so you reschedule them deliberately. They are
   never moved automatically.
-- **Month / Someday** box has two tabs:
-  - *Backlog*: open items that still need time on the plan. For items with an
+- **Month / Someday** box has two tabs, and beside them the week's hours, done
+  and planned, against the hours you usually spend in a week (3.11), or
+  against the free time of its days when that's less:
+  - *Tasks*: first **what the week needs**, by project: the project's share of
+    the week on the long-term plan (3.11), plus what was due before the week
+    and isn't planned, and the tasks to spend it on, the ones due first. A
+    project's hours don't change as they're planned ("2h of 5h 30m"). What's
+    due in the week is always there, and its projects come first.
+    The rest of the backlog is folded under **Other tasks**: open items that
+    still need time on the plan. For items with an
     estimate, that is while spent + planned hours are below the estimate; for
     items without one, it is while they have no open allocation. It can be
-    filtered by area, and it holds the overdue tray. Long lists show their
+    filtered by area. The overdue tray is on top. Long lists show their
     first rows (50 backlog tasks, 20 missed sessions) and a "Show more"
     button: hundreds of draggable rows took over a second to draw, and the
     grid redraws them when the week changes.
@@ -266,7 +274,7 @@ Each day box is a hybrid of three parts:
 - **On phones (below 640px)** the week is a list, not seven boxes, and
   everything a drag does has a button:
   - The header has the week ("9 Nov – 15 Nov", which opens the picker), its
-    plan in words with a bar, ‹ ›, and three tabs: **This week**, **To plan
+    hours against the usual ones with a bar, ‹ ›, and three tabs: **This week**, **To plan
     · N** and **Month notes**.
   - Each day: its name, its plan ("1h planned of 3h"), its sessions (as on
     Today: tick, length with its unit, ⋯ to change or move), its note (one
@@ -275,8 +283,8 @@ Each day box is a hybrid of three parts:
     there.
   - **Missed** sessions are at the top with **Today** and **Tomorrow**
     (one tap moves one) and ⋯ for another day or removing it.
-  - **To plan** lists the backlog with Plan on each task and a filter by
-    area.
+  - **To plan** lists what the week needs, then the rest of the backlog with
+    a filter by area, with Plan on each task.
 
 - **Week picker.** Click the "W41 5 Oct – 11 Oct" label and pick any date to
   jump to its week (`#/week/<monday>`). A link to any other day opens the week

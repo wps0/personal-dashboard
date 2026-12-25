@@ -17,6 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '../components/ui/popover';
+import {WeekMeter} from '../components/week_needs';
 import {BACKLOG_ROWS, MISSED_ROWS} from '../config';
 import {fmtDuration} from '../format';
 import {useCapacities, useLookups, useToday, type Lookups} from '../hooks';
@@ -34,6 +35,7 @@ import {
 } from '../model/dates';
 import {backlogItems, missedAllocations} from '../model/selectors';
 import type {Allocation, ISODate} from '../model/types';
+import {weekNeeds, type WeekNeeds} from '../model/week_needs';
 import {navigate} from '../router';
 import {useStore} from '../store';
 
@@ -76,6 +78,10 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
     [items, allocations, projects],
   );
   const missed = useMemo(() => missedAllocations(plan, today), [plan, today]);
+  const needs = useMemo(
+    () => weekNeeds(plan, today, start),
+    [plan, today, start],
+  );
   const backlog = useMemo(() => backlogItems(plan, today), [plan, today]);
   const byDay = useMemo(
     () =>
@@ -89,11 +95,6 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
       ),
     [days, allocations],
   );
-  const planned = days.reduce(
-    (sum, d) => sum + plannedOnDay(byDay.get(d)!, capacities.get(d)!),
-    0,
-  );
-  const room = days.reduce((sum, d) => sum + capacities.get(d)!.total, 0);
 
   return (
     <div className="h-full overflow-y-auto pb-28 text-[15px]">
@@ -126,7 +127,7 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
                 />
               </PopoverContent>
             </Popover>
-            <CapacityLine planned={planned} total={room} />
+            <WeekMeter start={start} />
           </div>
           <button
             aria-label="Next week"
@@ -161,7 +162,12 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
       </div>
 
       {tab === 'plan' && (
-        <ToPlan backlog={backlog} lookups={lookups} today={today} />
+        <ToPlan
+          needs={needs}
+          backlog={backlog}
+          lookups={lookups}
+          today={today}
+        />
       )}
       {tab === 'notes' && <MonthNote month={monthKey(addDays(start, 3))} />}
       {tab === 'week' && (
@@ -360,10 +366,12 @@ function MissedRow({
 }
 
 function ToPlan({
+  needs,
   backlog,
   lookups,
   today,
 }: {
+  needs: WeekNeeds;
   backlog: ReturnType<typeof backlogItems>;
   lookups: Lookups;
   today: ISODate;
@@ -371,15 +379,35 @@ function ToPlan({
   const areas = useStore(s => s.data.areas);
   const [area, setArea] = useState<string | null>(null);
   const [rows, setRows] = useState(BACKLOG_ROWS);
+  const needed = needs.projects.flatMap(p => p.tasks).filter(t => t.ask > 0);
+  const asked = new Set(needed.map(t => t.item.id));
+  const others = backlog.filter(b => !asked.has(b.item.id));
   const visible = area
-    ? backlog.filter(b => lookups.project(b.item.projectId)?.areaId === area)
-    : backlog;
+    ? others.filter(b => lookups.project(b.item.projectId)?.areaId === area)
+    : others;
   return (
     <>
+      {needed.length > 0 && (
+        <>
+          <SectionTitle>The week needs {Math.round(needs.need)}h</SectionTitle>
+          <ul className={LIST}>
+            {needed.map(t => (
+              <ToPlanRow
+                key={t.item.id}
+                item={t.item}
+                ask={t.ask}
+                lookups={lookups}
+                today={today}
+              />
+            ))}
+          </ul>
+          <SectionTitle>Other tasks</SectionTitle>
+        </>
+      )}
       <div
         role="radiogroup"
         aria-label="Area"
-        className="flex gap-2 overflow-x-auto px-3 pt-3"
+        className={`flex gap-2 overflow-x-auto px-3 ${needed.length ? 'pb-2' : 'py-3'}`}
       >
         {[null, ...areas].map(a => (
           <button
@@ -399,10 +427,6 @@ function ToPlan({
           </button>
         ))}
       </div>
-      <SectionTitle>
-        {visible.length} {visible.length === 1 ? 'task needs' : 'tasks need'}{' '}
-        time
-      </SectionTitle>
       {visible.length === 0 ? (
         <p className="px-4 text-dim">
           Nothing left to plan{area ? ' in this area' : ''}.
