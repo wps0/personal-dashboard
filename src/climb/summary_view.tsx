@@ -31,6 +31,7 @@ import {
   Segmented,
   Sheet,
   SMALL_BUTTON,
+  SMALL_DELETE_BUTTON,
   SubScreen,
   Swatch,
   useWide,
@@ -244,7 +245,7 @@ export function SessionDetails({session}: {session: Session}) {
       <div className="px-4 pt-6">
         <button
           type="button"
-          className={`${SMALL_BUTTON} text-danger`}
+          className={SMALL_DELETE_BUTTON}
           onClick={() => {
             change(
               d => deleteSession(d, session.id),
