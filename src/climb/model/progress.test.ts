@@ -14,6 +14,7 @@ import {
   numbersOf,
   periodText,
   presetPeriod,
+  sinceLogBegan,
   trendOf,
   triesByGrade,
 } from './progress';
@@ -104,6 +105,19 @@ describe('periods', () => {
     expect(periodText({from: '2025-12-01', to: '2026-01-31'})).toBe(
       '1 Dec 2025 – 31 Jan 2026',
     );
+  });
+
+  it('aren’t compared with a time before the log’s first session', () => {
+    const data = fixture(); // from 5 Oct
+    const before = (preset: 'all' | '3m' | '30d') =>
+      sinceLogBegan(
+        comparisonOf(presetPeriod(preset, '2026-11-23', data), 'before'),
+        data,
+      );
+    expect(before('all')).toBeNull();
+    expect(before('3m')).toBeNull();
+    expect(before('30d')).toEqual({from: '2026-09-25', to: '2026-10-24'});
+    expect(sinceLogBegan(null, data)).toBeNull();
   });
 
   it('go by week, or by month when long', () => {

@@ -376,7 +376,8 @@ them later is adding fields, which older versions keep.
   your gym sessions (or board sessions) in the 30 days before, at all gyms
   or only this one.
 - **The comparison period:** by default the same length just before ("the
-  3 months before").
+  3 months before"). If that's all before your first session, as with "all
+  time", nothing is compared.
 - **A first:** a grade above every earlier climb of that kind (gym or
   board), or the most climbs of a grade, or the most flashes, in a session.
 

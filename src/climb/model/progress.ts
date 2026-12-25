@@ -27,6 +27,11 @@ export interface Filter {
   placeId?: string;
 }
 
+/** The day of the log's first session; undefined with none. */
+function firstDay(data: ClimbData): string | undefined {
+  return data.sessions.map(dayOf).sort()[0];
+}
+
 /** The period a preset means on `today`; "all time" starts at the first session. */
 export function presetPeriod(
   preset: Exclude<Preset, 'dates'>,
@@ -40,13 +45,8 @@ export function presetPeriod(
       return {from: addDays(today, -90), to: today};
     case 'year':
       return {from: `${today.slice(0, 4)}-01-01`, to: today};
-    case 'all': {
-      const first = data.sessions.reduce(
-        (a, s) => (dayOf(s) < a ? dayOf(s) : a),
-        today,
-      );
-      return {from: first, to: today};
-    }
+    case 'all':
+      return {from: firstDay(data) ?? today, to: today};
     default:
       return {from: today, to: today};
   }
@@ -70,6 +70,18 @@ export function comparisonOf(
     default:
       return null;
   }
+}
+
+/**
+ * `compared`, or null if it's all before the log's first session: against
+ * that, everything would read "was 0".
+ */
+export function sinceLogBegan(
+  compared: Period | null,
+  data: ClimbData,
+): Period | null {
+  const first = firstDay(data);
+  return compared && first && compared.to >= first ? compared : null;
 }
 
 /** "23 Aug – 23 Nov 2026" (both years when they differ). */
