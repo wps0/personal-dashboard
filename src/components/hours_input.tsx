@@ -41,7 +41,7 @@ function HoursInputImpl({
   const commit = () => {
     const t = text.trim();
     if (t === '') {
-      if (optional) onChange(undefined);
+      if (optional && value !== undefined) onChange(undefined);
     } else {
       const hours = parseDuration(t);
       if (hours !== null && hours !== value) onChange(hours);

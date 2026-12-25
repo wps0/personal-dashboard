@@ -364,9 +364,18 @@ export function advanceStatus(item: Item) {
       : item.status === ItemStatus.DOING
         ? ItemStatus.DONE
         : ItemStatus.TODO;
+  changeItem(item, {status: next}, statusLabel(next).toLowerCase());
+}
+
+/** Changes a task's fields. Quiet: the change shows where it was made. */
+export function changeItem(
+  item: Item,
+  patch: Partial<Omit<Item, 'id'>>,
+  message: string,
+) {
   withUndo(
-    `“${item.title}”: ${statusLabel(next).toLowerCase()}`,
-    () => s().updateItem(item.id, {status: next}),
+    `“${item.title}”: ${message}`,
+    () => s().updateItem(item.id, patch),
     {quiet: true},
   );
 }
