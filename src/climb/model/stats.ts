@@ -44,7 +44,8 @@ function before(a: Session, b: Session): boolean {
 
 /**
  * The finished sessions before `session` in the CLIMB_COMPARE_DAYS days up
- * to it, at any gym or only at its own.
+ * to it, at any gym or only at its own. One with no climbs (added and never
+ * filled in) says nothing about a usual session, so it's left out.
  */
 export function comparedWith(
   data: ClimbData,
@@ -56,6 +57,7 @@ export function comparedWith(
     s =>
       s.id !== session.id &&
       s.end !== undefined &&
+      s.climbs.length > 0 &&
       dayOf(s) >= from &&
       before(s, session) &&
       (scope === 'all' || s.placeId === session.placeId),
@@ -188,7 +190,7 @@ export function firsts(
 ): string[] {
   const grades = scale(system);
   const earlier = data.sessions.filter(
-    s => s.id !== session.id && before(s, session),
+    s => s.id !== session.id && s.climbs.length > 0 && before(s, session),
   );
   if (!earlier.length) return [];
   const mine = climbsIn(data, session.id);
@@ -289,4 +291,24 @@ export function sessionsPerWeek(
         .length,
     };
   });
+}
+
+/**
+ * Sessions a week over the last `weeks` weeks. A log younger than that is
+ * averaged over the weeks it has, and `since` is its first session's day.
+ */
+export function sessionsAWeek(
+  data: ClimbData,
+  today: string,
+  weeks: number,
+): {average: number; since?: string} {
+  const first = data.sessions.map(dayOf).sort()[0] ?? today;
+  const logged = sessionsPerWeek(data, today, weeks).filter(
+    w => addDays(w.from, 6) >= first,
+  );
+  const sessions = logged.reduce((n, w) => n + w.count, 0);
+  return {
+    average: sessions / Math.max(1, logged.length),
+    since: logged.length < weeks ? first : undefined,
+  };
 }

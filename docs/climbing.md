@@ -374,7 +374,9 @@ them later is adding fields, which older versions keep.
   it's the average of those there are.
 - **Average session** (after the session): climbs per grade, averaged over
   your gym sessions (or board sessions) in the 30 days before, at all gyms
-  or only this one.
+  or only this one. Sessions with no climbs are left out.
+- **Sessions a week** (History): over the last 12 weeks, or since your first
+  session if that's later.
 - **The comparison period:** by default the same length just before ("the
   3 months before").
 - **A first:** a grade above every earlier climb of that kind (gym or

@@ -11,6 +11,7 @@ import {
   gradeRows,
   lastSessions,
   monthStats,
+  sessionsAWeek,
   sessionsByMonth,
   sessionsPerWeek,
   sessionStats,
@@ -114,6 +115,20 @@ describe('after a session', () => {
     expect(s.climbs.avg).toBeNull();
   });
 
+  it('leaves sessions with no climbs out of the average and of what’s new', () => {
+    const data = fixture([
+      ['A', '2026-11-10T18:00', []],
+      ['A', '2026-11-14T18:00', [['6B', 1]]],
+      ['A', '2026-11-21T18:00', [['6B', 1]]],
+    ]);
+    const s = sessionStats(data, data.sessions[2], 'all', FONT);
+    expect(s.sessions).toBe(1);
+    expect(s.climbs.avg).toBe(1);
+    expect(s.hardest.avg).toBe('6B');
+    // The first with climbs has nothing to beat.
+    expect(firsts(data, data.sessions[1], FONT)).toEqual([]);
+  });
+
   it('names what’s new: a grade above any before, the most at a grade', () => {
     expect(firsts(data, tonight, FONT)).toEqual([
       'Your first 6C, in 5 tries',
@@ -206,5 +221,19 @@ describe('History', () => {
       {from: '2026-11-16', count: 1},
       {from: '2026-11-23', count: 0},
     ]);
+  });
+
+  it('averages sessions over the weeks since the first, up to those asked', () => {
+    const data = fixture([
+      ['A', '2026-11-10T18:00', [['6A', 1]]],
+      ['A', '2026-11-12T18:00', [['6A', 1]]],
+      ['B', '2026-11-21T11:00', [['6A', 1]]],
+    ]);
+    // Three weeks: from Monday 9, 16 and 23 Nov.
+    expect(sessionsAWeek(data, '2026-11-23', 12)).toEqual({
+      average: 1,
+      since: '2026-11-10',
+    });
+    expect(sessionsAWeek(data, '2026-11-23', 2)).toEqual({average: 0.5});
   });
 });
