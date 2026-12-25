@@ -403,8 +403,8 @@ export function DraftEditor() {
         )}
         {isReserved && (
           <p className="pl-7 text-[12px] text-dim">
-            Hatched on the calendar; it doesn’t change capacity. An end before
-            the start ends the next day (e.g. sleep 23:00–07:00).
+            Hatched on the calendar; it takes capacity, like an event. It can
+            end the next day, e.g. sleep 23:00–07:00.
           </p>
         )}
         {(draft.mode === 'event' || isTask) && (
