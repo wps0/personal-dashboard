@@ -486,7 +486,8 @@ and details, as tabs in the side panel.
 - **Floating cards** open beside the block. When the block is too wide for
   that (Day view), the card overlaps the block's right edge so it stays on
   screen. The quick-create card has a top bar with a grip: drag it (or use
-  the arrow keys on it) to move the card.
+  the arrow keys on it) to move the card. A card stays in the window when a
+  new time, or scrolling, takes its block out of it.
 - **All-day row:** a multi-day event is one bar across its days, with
   pointed ends where it continues past the visible days; overlapping bars
   stack in lanes. A chevron collapses the row to 2 rows plus "N more"
