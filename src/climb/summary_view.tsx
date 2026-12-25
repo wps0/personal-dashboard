@@ -22,7 +22,7 @@ import {
   triesText,
 } from './model/sessions';
 import {firsts, sessionStats, type Scope} from './model/stats';
-import {CLIMB_COMPARE_DAYS} from '../config';
+import {CLIMB_COMPARE_DAYS, CLIMB_NOTES_SAVE_MS} from '../config';
 import {href, navigate} from './router';
 import {change, undo, useClimb} from './store';
 import {
@@ -239,7 +239,7 @@ export function SessionDetails({session}: {session: Session}) {
         <Timeline session={session} place={place} onOpen={setEditing} />
       </Section>
       <Section title="Notes">
-        <Notes key={session.notes} id={session.id} notes={session.notes} />
+        <Notes key={session.id} id={session.id} notes={session.notes} />
       </Section>
       <div className="px-4 pt-6">
         <button
@@ -436,15 +436,39 @@ function Timeline({
   );
 }
 
+/** Notes typed and not saved yet, by session. */
+const typing = new Map<string, ReturnType<typeof setTimeout>>();
+
+/**
+ * Saves a session's notes a moment after the typing stops, even if its screen
+ * was left meanwhile.
+ */
+export function saveNotesSoon(id: string, notes: string) {
+  clearTimeout(typing.get(id));
+  const save = () => {
+    typing.delete(id);
+    change(d => setNotes(d, id, notes));
+  };
+  typing.set(id, setTimeout(save, CLIMB_NOTES_SAVE_MS));
+}
+
 function Notes({id, notes}: {id: string; notes: string}) {
   const [text, setText] = useState(notes);
+  const [saved, setSaved] = useState(notes);
+  // Saved, or changed by an undo or a sync.
+  if (notes !== saved) {
+    setSaved(notes);
+    setText(notes);
+  }
   return (
     <textarea
       value={text}
       aria-label="Notes"
       rows={3}
-      onChange={e => setText(e.target.value)}
-      onBlur={() => text !== notes && change(d => setNotes(d, id, text))}
+      onChange={e => {
+        setText(e.target.value);
+        saveNotesSoon(id, e.target.value);
+      }}
       placeholder="How it went, a problem to come back to…"
       className="w-full resize-none rounded-2xl bg-raised px-4 py-3 text-[15px] text-strong placeholder:text-dim"
     />
