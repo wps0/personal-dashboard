@@ -107,19 +107,6 @@ describe('periods', () => {
     );
   });
 
-  it('aren’t compared with a time before the log’s first session', () => {
-    const data = fixture(); // from 5 Oct
-    const before = (preset: 'all' | '3m' | '30d') =>
-      sinceLogBegan(
-        comparisonOf(presetPeriod(preset, '2026-11-23', data), 'before'),
-        data,
-      );
-    expect(before('all')).toBeNull();
-    expect(before('3m')).toBeNull();
-    expect(before('30d')).toEqual({from: '2026-09-25', to: '2026-10-24'});
-    expect(sinceLogBegan(null, data)).toBeNull();
-  });
-
   it('go by week, or by month when long', () => {
     const weeks = bucketsOf({from: '2026-11-04', to: '2026-11-23'});
     expect(weeks.map(b => b.from)).toEqual([
@@ -254,5 +241,20 @@ describe('numbers over a period', () => {
     const trend = trendOf(data, nov, GYM_A, FONT);
     expect(trend[0]).toMatchObject({typical: null, top: null});
     expect(trend[1].typical).toBe(5);
+  });
+});
+
+describe('the comparison', () => {
+  it('is only with time since the log’s first session', () => {
+    const data = fixture(); // from 5 Oct
+    const before = (preset: 'all' | '3m' | '30d') =>
+      sinceLogBegan(
+        comparisonOf(presetPeriod(preset, '2026-11-23', data), 'before'),
+        data,
+      );
+    expect(before('all')).toBeNull();
+    expect(before('3m')).toBeNull();
+    expect(before('30d')).toEqual({from: '2026-09-25', to: '2026-10-24'});
+    expect(sinceLogBegan(null, data)).toBeNull();
   });
 });
