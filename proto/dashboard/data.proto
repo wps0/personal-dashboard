@@ -35,13 +35,14 @@ message AppData {
   repeated WorkSpan work_log = 10;
 }
 
-// A stretch of time actually worked, within one day.
+// A stretch of time actually worked.
 message WorkSpan {
   string id = 1;
   string date = 2;
   // Empty when only hours are logged (see hours).
   string start = 3;
-  // After the start, on the same day; empty when only hours are logged.
+  // Before the start for a stretch that ends the next day (22:00 – 02:00, on
+  // the day it starts); empty when only hours are logged.
   string end = 4;
   optional string note = 5;
   // Hours worked, logged without a time of day ("8h on Monday"); then start

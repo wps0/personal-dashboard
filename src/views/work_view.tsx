@@ -42,11 +42,12 @@ import {
   startOfWeek,
   weekNumber,
 } from '../model/dates';
-import {fromMinutes, showEnd, toMinutes} from '../model/time';
+import {showEnd} from '../model/time';
 import type {ISODate, WorkSpan} from '../model/types';
 import {
   isHoursOnly,
   loggedHours,
+  nextStretch,
   plannedWork,
   spanHours,
   spansOn,
@@ -55,6 +56,7 @@ import {
   weekLeft,
   weekPlannedHours,
   weekTarget,
+  withStart,
 } from '../model/work';
 import {useStore} from '../store';
 
@@ -432,14 +434,12 @@ function WorkDay({
   // Hours just added, to type over.
   const [fresh, setFresh] = useState<string | null>(null);
   const add = () => {
-    // After the last stretch, or the planned work, or a usual day.
-    const last = spans.filter(s => !isHoursOnly(s)).at(-1);
-    if (last) {
-      const start = toMinutes(last.end);
-      if (start >= 24 * 60 - 15) return;
-      logWork(date, last.end, fromMinutes(Math.min(start + 60, 24 * 60 - 1)));
-    } else if (planned[0]) logWork(date, planned[0].start, planned[0].end);
-    else logWork(date, '09:00', '17:00');
+    // Beside the stretches logged, or the planned work, or a usual day.
+    const timed = spans.filter(s => !isHoursOnly(s));
+    const next = timed.length
+      ? nextStretch(timed)
+      : (planned[0] ?? {start: '09:00', end: '17:00'});
+    if (next) logWork(date, next.start, next.end);
   };
   return (
     <li
@@ -520,14 +520,7 @@ function SpanRow({span, day}: {span: WorkSpan; day: string}) {
     <div className="flex items-center gap-1">
       <TimeSelect
         value={span.start}
-        onChange={start => {
-          // Keep the end after the start.
-          const end =
-            toMinutes(span.end) > toMinutes(start)
-              ? span.end
-              : fromMinutes(Math.min(toMinutes(start) + 60, 24 * 60 - 1));
-          updateWorkSpan(span.id, {start, end});
-        }}
+        onChange={start => updateWorkSpan(span.id, withStart(span, start))}
         variant="ghost"
         className="w-fit"
         ariaLabel={`Start, ${day}`}
@@ -536,6 +529,7 @@ function SpanRow({span, day}: {span: WorkSpan; day: string}) {
       <TimeSelect
         value={span.end}
         after={span.start}
+        overnight
         onChange={end => updateWorkSpan(span.id, {end})}
         variant="ghost"
         className="w-fit"

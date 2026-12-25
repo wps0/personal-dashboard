@@ -5,14 +5,17 @@ import type {InitOf} from './types';
 import {
   isHoursOnly,
   loggedHours,
+  nextStretch,
   plannedWork,
   spanHours,
   spansOn,
+  stretchesOn,
   targetKey,
   weekHours,
   weekLeft,
   weekPlannedHours,
   weekTarget,
+  withStart,
 } from './work';
 
 function span(id: string, date: string, start: string, end: string) {
@@ -52,6 +55,49 @@ describe('the work log', () => {
     const all = [...log, hours];
     expect(spansOn(all, '2026-10-12').map(s => s.id)).toEqual(['h', 'a', 'b']);
     expect(weekHours(all, '2026-10-12')).toBe(11.25);
+  });
+
+  it('counts a stretch past midnight whole, on the day it starts', () => {
+    // Sunday night: all of it is that week's.
+    const night = span('n', '2026-10-18', '22:00', '02:30');
+    const all = [...log, night];
+    expect(spanHours(night)).toBe(4.5);
+    expect(weekHours(all, '2026-10-12')).toBe(13.25);
+    expect(weekHours(all, '2026-10-19')).toBe(8);
+    // Drawn on both days.
+    const drawn = (d: string) => stretchesOn(all, d).map(s => s.id);
+    expect(drawn('2026-10-18')).toEqual(['c', 'n']);
+    expect(drawn('2026-10-19')).toEqual(['d', 'n']);
+    expect(drawn('2026-10-20')).toEqual([]);
+  });
+
+  it('keeps the end of a stretch when its start changes, if it fits', () => {
+    const day = {start: '09:00', end: '17:00'};
+    expect(withStart(day, '10:30')).toEqual({start: '10:30', end: '17:00'});
+    expect(withStart(day, '18:00')).toEqual({start: '18:00', end: '19:00'});
+    expect(withStart(day, '17:00')).toEqual({start: '17:00', end: '18:00'});
+    const night = {start: '22:00', end: '02:00'};
+    expect(withStart(night, '23:15')).toEqual({start: '23:15', end: '02:00'});
+    expect(withStart(night, '02:00')).toEqual({start: '02:00', end: '03:00'});
+  });
+
+  it('adds the next stretch after the last one, or before the first', () => {
+    const morning = {start: '09:00', end: '12:00'};
+    const night = {start: '22:00', end: '02:00'};
+    expect(nextStretch([morning])).toEqual({start: '12:00', end: '13:00'});
+    expect(nextStretch([{start: '18:00', end: '23:30'}])).toEqual({
+      start: '23:30',
+      end: '00:30',
+    });
+    expect(nextStretch([morning, night])).toEqual({
+      start: '08:00',
+      end: '09:00',
+    });
+    expect(nextStretch([{start: '14:00', end: '23:59'}])).toEqual({
+      start: '13:00',
+      end: '14:00',
+    });
+    expect(nextStretch([{start: '00:30', end: '23:59'}])).toBeNull();
   });
 
   it('uses a week’s own target over the default', () => {
@@ -111,7 +157,7 @@ describe('plannedWork', () => {
     expect(plannedWork(events, '2026-10-11', '')).toEqual([]); // Sunday
   });
 
-  it('follows a custom label, ignoring case, and leaves out ones past midnight', () => {
+  it('follows a custom label, ignoring case, with one past midnight on the day it starts', () => {
     const praca = [
       reserved('a', '2026-10-12', '14:00', '18:00', 'praca'),
       reserved('b', '2026-10-12', '08:00', '12:00', 'Praca'),
@@ -127,7 +173,10 @@ describe('plannedWork', () => {
     expect(plannedWork(praca, '2026-10-12', 'Praca')).toEqual([
       {start: '08:00', end: '12:00'},
       {start: '14:00', end: '18:00'},
+      {start: '22:00', end: '06:00'},
     ]);
+    expect(plannedWork(praca, '2026-10-13', 'Praca')).toEqual([]);
+    expect(weekPlannedHours([], praca, '2026-10-12', 'Praca')).toBe(16);
   });
 
   it('counts a week’s plan on the days nothing is logged yet', () => {
