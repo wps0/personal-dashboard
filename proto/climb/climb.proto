@@ -158,4 +158,7 @@ message Settings {
   optional Grade buttons_from = 1;
   // Hardest grade on the logging buttons. Unset: 7A+.
   optional Grade buttons_to = 2;
+  // The logging buttons' grades, when picked one by one (buttons_from and
+  // buttons_to then span them); empty: every grade between those two.
+  repeated Grade buttons = 3;
 }
