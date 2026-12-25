@@ -83,7 +83,7 @@ to show yet. See the open questions.
 8. I pick any period (last 30 days, 3 months, this year, all time, or two
    dates) and see how many climbs I did and at which grades, against the
    period before.
-9. I see whether my grades are going up: my typical climb and my 5 hardest,
+9. I see whether my grades are going up: my typical climb and my hardest,
    week by week.
 10. I see whether I need fewer tries: how many I flash, and my tries per
     climb at each grade, against the period before.
@@ -121,8 +121,7 @@ What climbers and coaches track to see progress:
 | **Climbs**, in a session and in a period | Volume: the simplest sign you're climbing more | After the session; Progress; Today |
 | **Climbs by grade** (the "pyramid") | Progress shows as the middle and the top filling in. Coaches suggest about 3–4 climbs of each grade for every one of the grade above before pushing it. | After the session; Progress |
 | **Typical grade** (the median) | The grade you mostly climb. One odd session barely moves it. | Progress: a number, and a line week by week |
-| **Average of your 5 hardest** | Your level at the top, steadier than the single hardest climb: one lucky send doesn't make it jump. The same idea as 8a.nu's ranking, which counts your best 10 ascents. | Progress: a number, and a line week by week |
-| **Hardest climb** | Motivating, but noisy | Progress; After the session (firsts) |
+| **Hardest climb** | Motivating, but noisy | Progress: a number, and a line week by week; After the session (firsts) |
 | **Flashed** (share of climbs topped first go) | A grade you flash is a grade you own; a rising share at the same grades means you're getting stronger before the top grade moves | After the session; Progress; Today |
 | **Tries per climb**, overall and by grade | Fewer tries at a grade is progress at that grade, often weeks before you climb a harder one | After the session; Progress |
 | **Sessions a week** | Consistency, which is what makes the rest move | History; Progress |
@@ -133,6 +132,8 @@ What climbers and coaches track to see progress:
   didn't top, which aren't logged (see the open questions).
 - **A cumulative score** (e.g. a log-weighted "performance grade"): harder to
   read than the measures above, for little more.
+- **The average of your 5 hardest:** it was here, but it's a grade you may
+  never have climbed; the hardest climb says more.
 
 **Caveats:**
 - **Grades differ between gyms.** The session comparison and Progress can
@@ -165,8 +166,8 @@ What climbers and coaches track to see progress:
   - compared with the same length just before (the default), the same dates
     a year earlier, or nothing.
 - **Gym or Board,** and all gyms or one.
-- **Six numbers,** each against the comparison period: climbs, sessions,
-  climbs per session, typical grade, average of the 5 hardest, hardest.
+- **Five numbers,** each against the comparison period: climbs, sessions,
+  climbs per session, typical grade, hardest.
 - **Climbs by grade:** the same bars as after the session. This period is
   filled; the comparison period is the dashed outline.
 - **Tries:** flashed and tries per climb, then **tries to top, by grade**:
@@ -176,9 +177,8 @@ What climbers and coaches track to see progress:
   light blue, hard at the top in dark blue. A darker top over the weeks
   means harder climbs. V4+ counts as V4 here and in tries to top, so the
   hardest grades each keep a colour.
-- **Grades, week by week:** two lines on the grade scale, the average of
-  your 5 hardest and your typical climb. A week without climbing is a gap,
-  not a zero.
+- **Grades, week by week:** two lines on the grade scale, your hardest and
+  your typical climb. A week without climbing is a gap, not a zero.
 - **Every chart has a table** of the same numbers ("table"). Pointing at a
   week or a grade in a chart, here and in History, or tapping it, shows a
   card with its numbers.
@@ -371,9 +371,6 @@ them later is adding fields, which older versions keep.
 - **Tries per climb:** all tries ÷ climbs; by grade, the same for the climbs
   of that grade.
 - **Typical grade:** the median of the period's climbs' grades.
-- **Average of the 5 hardest:** the period's 5 hardest climbs, averaged on
-  the grade scale and shown as the nearest grade. With fewer than 5 climbs,
-  it's the average of those there are.
 - **Average session** (after the session): climbs per grade, averaged over
   your gym sessions (or board sessions) in the 30 days before, at all gyms
   or only this one. Sessions with no climbs are left out.

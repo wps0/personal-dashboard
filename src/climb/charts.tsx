@@ -5,7 +5,6 @@
 
 import {TrendingDown, TrendingUp} from 'lucide-react';
 import type {ReactNode} from 'react';
-import {CLIMB_TOP_N} from '../config';
 import {ChartTips, type Tip} from './chart_tips';
 import type {TrendPoint} from './model/progress';
 import type {GradeRow} from './model/stats';
@@ -369,15 +368,13 @@ export function Columns({
   );
 }
 
-/** The typical (median) grade and the top-N average, column by column; a gap where there were no climbs. */
+/** The typical (median) and the hardest grade, column by column; a gap where there were no climbs. */
 export function GradeLines({
   points,
   grades,
-  topLabel,
 }: {
   points: readonly TrendPoint[];
   grades: readonly string[];
-  topLabel: string;
 }) {
   const w = 360;
   const h = 170;
@@ -418,7 +415,7 @@ export function GradeLines({
   };
   const every = Math.ceil(points.length / 3);
   const series = [
-    {key: 'top' as const, colour: 'var(--series-1)', label: topLabel},
+    {key: 'top' as const, colour: 'var(--series-1)', label: 'Hardest climb'},
     {
       key: 'typical' as const,
       colour: 'var(--series-2)',
@@ -432,8 +429,8 @@ export function GradeLines({
       title: dates,
       rows: [
         {
-          label: `${CLIMB_TOP_N} hardest`,
-          value: grades[Math.round(top)],
+          label: 'Hardest',
+          value: grades[top],
           colour: 'var(--series-1)',
         },
         {label: 'Typical', value: grades[typical], colour: 'var(--series-2)'},
@@ -565,7 +562,7 @@ export function GradeLines({
                   y={y(end.v) + 4}
                   className="fill-strong text-[11px] font-semibold"
                 >
-                  {grades[Math.round(end.v)]}
+                  {grades[end.v]}
                 </text>
               </g>
             );
