@@ -1,6 +1,6 @@
 import {timestampDate, timestampMs} from '@bufbuild/protobuf/wkt';
 import {Pencil, Plus, Trash2, Trophy, Undo2, Zap} from 'lucide-react';
-import {useEffect, useState, type ReactNode} from 'react';
+import {useState, type ReactNode} from 'react';
 import {NowVsPast, num, Tile, trendOf} from './charts';
 import {ClimbSheet} from './climb_sheet';
 import {LogPanel, loggedText} from './log_panel';
@@ -24,7 +24,15 @@ import {firsts, sessionStats, type Scope} from './model/stats';
 import {CLIMB_COMPARE_DAYS} from '../config';
 import {href, navigate} from './router';
 import {change, undo, useClimb} from './store';
-import {BLOCK, Section, Segmented, SMALL_BUTTON, SubScreen, Swatch} from './ui';
+import {
+  BLOCK,
+  Section,
+  Segmented,
+  Sheet,
+  SMALL_BUTTON,
+  SubScreen,
+  Swatch,
+} from './ui';
 
 /**
  * A finished session: its climbs as they went, which can be changed, its
@@ -262,11 +270,6 @@ function AddClimbs({session, onClose}: {session: Session; onClose(): void}) {
   // How many there were, to offer Undo only for those added here.
   const [before] = useState(session.climbs.length);
   const added = session.climbs.length - before;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   const log = (grade: string, tries: number) => {
     const at = session.end ? timestampDate(session.end) : new Date();
     change(
@@ -282,40 +285,30 @@ function AddClimbs({session, onClose}: {session: Session; onClose(): void}) {
     );
   };
   return (
-    <div
-      className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        role="dialog"
-        aria-label="Add climbs"
-        className="max-h-full overflow-y-auto rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-        <div className="mb-3 flex h-10 items-center">
-          <h2 className="flex-1 text-[17px] font-semibold text-strong">
-            {added > 0 ? `${added} added` : 'Add climbs'}
-          </h2>
-          {added > 0 && (
-            <button
-              type="button"
-              onClick={undo}
-              className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] text-accent"
-            >
-              <Undo2 size={16} aria-hidden /> Undo
-            </button>
-          )}
-        </div>
-        <LogPanel settings={settings} climbs={session.climbs} onLog={log} />
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
-        >
-          Done
-        </button>
+    <Sheet label="Add climbs" onClose={onClose}>
+      <div className="mb-3 flex h-10 items-center">
+        <h2 className="flex-1 text-[17px] font-semibold text-strong">
+          {added > 0 ? `${added} added` : 'Add climbs'}
+        </h2>
+        {added > 0 && (
+          <button
+            type="button"
+            onClick={undo}
+            className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] text-accent"
+          >
+            <Undo2 size={16} aria-hidden /> Undo
+          </button>
+        )}
       </div>
-    </div>
+      <LogPanel settings={settings} climbs={session.climbs} onLog={log} />
+      <button
+        type="button"
+        onClick={onClose}
+        className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
+      >
+        Done
+      </button>
+    </Sheet>
   );
 }
 
