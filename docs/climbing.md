@@ -248,7 +248,7 @@ The prototype keeps the other two for comparison (`?look=panes`,
   comparison chart with its switch; the numbers; the climbs as a timeline,
   from Start to Finish, each with its time, grade, tries, colour, name and
   comment, tapped to change or delete; **+ climbs** to log forgotten ones
-  as during the session; notes; **Edit** (the gym, start and
+  as during the session; notes, saved as you type; **Edit** (the gym, start and
   finish); **Done**.
 - **Progress:** see Charts and numbers.
 - **History:** sessions a week, and every session.

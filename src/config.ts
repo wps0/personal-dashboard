@@ -190,6 +190,8 @@ export const CLIMB_TAB_SLIDE_MS = 120;
 export const CLIMB_UNDO_STEPS = 50;
 /** How long the log's undo bar stays after a change. */
 export const CLIMB_UNDO_BAR_MS = 6000;
+/** How long after the last key a session's notes are saved. */
+export const CLIMB_NOTES_SAVE_MS = 300;
 /** Days of sessions a finished session is compared with. */
 export const CLIMB_COMPARE_DAYS = 30;
 /** Rows in a chart by grade; the easiest grades beyond it are summed ("5 and below"). */
