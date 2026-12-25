@@ -208,6 +208,8 @@ Each day box is a hybrid of three parts:
     18:00–21:00 on weekdays, 10:00–16:00 at weekends) was the starting
     point, with only what was inside it counted. The windows stay in the
     data, unused, so older versions of the app can still read it.
+  - In columns under 100 px wide (the calendar's week on a phone) the badge
+    shows the planned hours over a small bar of the capacity.
   - Click a day's "planned/capacity" badge for the breakdown and the per-day
     controls. A day turns red when it is over capacity.
   - The planned hours set against capacity are the untimed sessions plus the

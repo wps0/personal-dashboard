@@ -7,13 +7,18 @@ import type {ISODate} from '../model/types';
 import {href} from '../router';
 import {useStore} from '../store';
 import {HoursInput} from './hours_input';
+import {CapacityBar} from './phone/parts';
 import {Popover, PopoverContent, PopoverTrigger} from './ui/popover';
 
 function signed(n: number) {
   return n > 0 ? `+${fmtDuration(n)}` : n < 0 ? `−${fmtDuration(-n)}` : '±0h';
 }
 
-/** "planned/capacity" for a day; click for the breakdown and per-day adjustments. */
+/**
+ * "planned/capacity" for a day; click for the breakdown and per-day
+ * adjustments. In a narrow column (a CSS container), the planned hours over a
+ * bar of the capacity.
+ */
 function CapacityBadgeImpl({
   date,
   planned,
@@ -35,8 +40,22 @@ function CapacityBadgeImpl({
         className={`rounded px-1 text-[11px] tabular-nums hover:bg-raised ${over ? 'text-danger' : planned > 0 ? 'text-fg' : 'text-dim'}`}
         title="Planned / capacity: click for details"
       >
-        {fmtDuration(planned)}/{fmtDuration(info.total)}
-        {tweaked && <span className="text-accent">*</span>}
+        <span className="@max-[100px]:sr-only">
+          {fmtDuration(planned)}/{fmtDuration(info.total)}
+          {tweaked && <span className="text-accent">*</span>}
+        </span>
+        {/* No room for both, e.g. the week on a phone. */}
+        <span
+          aria-hidden
+          className="-mx-1 hidden whitespace-nowrap @max-[100px]:block"
+        >
+          {fmtDuration(planned)}
+          <CapacityBar
+            planned={planned}
+            total={info.total}
+            className="mx-auto h-1 w-9"
+          />
+        </span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-3 text-[12px]">
         <div className="mb-2 font-medium text-strong">
