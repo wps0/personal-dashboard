@@ -125,6 +125,13 @@ interface Actions {
   setGoogleTasks(on: boolean): void;
   /** One week's own target (by its Monday); `null` goes back to the default. */
   setWeekWorkTarget(monday: ISODate, hours: number | null): void;
+  /** The long-term plan's hours a week; undefined for what's usually spent. */
+  setPlanCapacity(hours: number | undefined): void;
+  /** A single week's own capacity and note; with neither, the week has none. */
+  setWeekCapacity(
+    monday: ISODate,
+    patch: {hours?: number | undefined; note?: string},
+  ): void;
 }
 
 interface State extends Actions {
@@ -491,6 +498,18 @@ export const useStore = create<State>()((set, get) => {
         if (hours === null) delete weekWorkTargets[monday];
         else weekWorkTargets[monday] = hours;
         return {settings: {...d.settings, weekWorkTargets}};
+      }),
+    setPlanCapacity: hours =>
+      update(d => ({settings: {...d.settings, planCapacity: hours}})),
+    setWeekCapacity: (monday, patch) =>
+      update(d => {
+        const {[monday]: old, ...rest} = d.settings.weekCapacity;
+        const own = createMessage(pb.WeekCapacitySchema, {...old, ...patch});
+        const weekCapacity =
+          own.hours === undefined && !own.note.trim()
+            ? rest
+            : {...rest, [monday]: own};
+        return {settings: {...d.settings, weekCapacity}};
       }),
   };
 });

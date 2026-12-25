@@ -754,6 +754,9 @@ each project is due.
   is every hour not reserved. With nothing checked off yet there is none.
   “How is capacity worked out?” under the headline says so, with the hours of
   each of those weeks; one with nothing checked off counts as 0h.
+  There it can be replaced by your own number (`planCapacity`), and in an
+  opened week by that week's own hours and a note, such as “Exams”
+  (`weekCapacity`). The notes show under the strip.
 - **The load strip**, pinned on top: each week's hours by area and their sum,
   the capacity as a line, what's over it hatched. The headline says it in
   words.

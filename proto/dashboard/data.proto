@@ -237,6 +237,17 @@ message Settings {
   // Google Tasks with a due date shown on the calendar, read-only. Before
   // this field it was a per-device choice that didn't outlast a reload.
   bool google_tasks = 10;
+  // Hours a week the long-term plan counts on. Unset: what is usually spent.
+  optional double plan_capacity = 11;
+  // Single weeks of the plan, keyed by the week's Monday.
+  map<string, WeekCapacity> week_capacity = 12;
+}
+
+message WeekCapacity {
+  // Overrides plan_capacity in this week; 0 is no hours at all.
+  optional double hours = 1;
+  // Why, e.g. "Exams".
+  string note = 2;
 }
 
 message CapacityRule {
