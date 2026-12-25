@@ -24,10 +24,10 @@ export interface Page {
 /** Keys 1–7 open them in this order. */
 export const PAGES: readonly Page[] = [
   {route: {name: 'home'}, label: 'Home', icon: House},
-  {route: {name: 'week'}, label: 'Week', icon: NotebookPen},
-  {route: {name: 'plan'}, label: 'Plan', icon: ChartNoAxesGantt},
   {route: {name: 'projects'}, label: 'Projects', icon: FolderKanban},
   {route: {name: 'calendar'}, label: 'Calendar', icon: CalendarDays},
+  {route: {name: 'week'}, label: 'Week', icon: NotebookPen},
+  {route: {name: 'plan'}, label: 'Plan', icon: ChartNoAxesGantt},
   {route: {name: 'work'}, label: 'Work', icon: BriefcaseBusiness},
   {route: {name: 'settings'}, label: 'Settings', icon: Settings},
 ];

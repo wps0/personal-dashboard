@@ -24,10 +24,10 @@ interface KeyLike {
 
 const PAGES = [
   'home',
-  'week',
-  'plan',
   'projects',
   'calendar',
+  'week',
+  'plan',
   'work',
   'settings',
 ] as const;
