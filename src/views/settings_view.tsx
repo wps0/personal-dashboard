@@ -5,7 +5,8 @@ import {HoursInput} from '../components/hours_input';
 import {AreaList} from '../components/area_list';
 import {DEFAULT_WORK_LABEL} from '../model/work';
 import {sampleData} from '../model/sample';
-import {CalendarView, emptyData, Weekday} from '../model/types';
+import {CAL_VIEW_OPTIONS} from '../format';
+import {emptyData, Weekday} from '../model/types';
 import {downloadBinary, downloadJson, importFile} from '../storage/storage';
 import {useData, useStore} from '../store';
 import {useGoogle} from '../google/auth';
@@ -17,13 +18,6 @@ import {install, useInstall} from '../pwa';
 import {GeminiSettings} from '../components/gemini_settings';
 import {Select} from '../components/ui/select';
 import {usePhoneNav, type PhoneNav} from '../nav';
-
-const CAL_VIEW_OPTIONS = [
-  {value: CalendarView.DAY, label: 'Day'},
-  {value: CalendarView.THREE_DAY, label: '3 days'},
-  {value: CalendarView.WEEK, label: 'Week'},
-  {value: CalendarView.MONTH, label: 'Month'},
-];
 
 const WEEK_STARTS = [
   {value: Weekday.MONDAY, label: 'Monday'},

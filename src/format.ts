@@ -1,5 +1,11 @@
 import type {Urgency} from './model/selectors';
-import {ItemKind, type ItemGroup, type WorkSpan} from './model/types';
+import {
+  CalendarView,
+  ItemKind,
+  ProgressMode,
+  type ItemGroup,
+  type WorkSpan,
+} from './model/types';
 import {isHoursOnly} from './model/work';
 import {showEnd} from './model/time';
 
@@ -53,6 +59,21 @@ export const KIND_OPTIONS = [
   ItemKind.EXAM,
   ItemKind.TASK,
 ].map(kind => ({value: kind, label: KINDS[kind].name}));
+
+/** How a project's progress is computed, for a Select. */
+export const PROGRESS_OPTIONS = [
+  {value: ProgressMode.CHECKLIST, label: 'Items done'},
+  {value: ProgressMode.HOURS, label: 'Hours spent / estimate'},
+  {value: ProgressMode.MANUAL, label: 'Set by hand'},
+];
+
+/** The calendar's views, for a Select. */
+export const CAL_VIEW_OPTIONS = [
+  {value: CalendarView.DAY, label: 'Day'},
+  {value: CalendarView.THREE_DAY, label: '3 days'},
+  {value: CalendarView.WEEK, label: 'Week'},
+  {value: CalendarView.MONTH, label: 'Month'},
+];
 
 /** "No group" ('') and a project's groups, for a Select. */
 export function groupOptions(groups: ItemGroup[]) {

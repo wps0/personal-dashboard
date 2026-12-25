@@ -3,7 +3,7 @@ import {CoursePattern} from '../components/course_pattern';
 import {DateField} from '../components/date_field';
 import {HoursInput} from '../components/hours_input';
 import {Select} from '../components/ui/select';
-import {groupOptions, KIND_OPTIONS} from '../format';
+import {groupOptions, KIND_OPTIONS, PROGRESS_OPTIONS} from '../format';
 import {
   ItemKind,
   ProgressMode,
@@ -14,12 +14,6 @@ import {navigate} from '../router';
 import {useStore} from '../store';
 import {withUndo} from '../toast';
 import {useUi} from '../ui';
-
-const PROGRESS_OPTIONS = [
-  {value: ProgressMode.CHECKLIST, label: 'Items done'},
-  {value: ProgressMode.HOURS, label: 'Hours spent / estimate'},
-  {value: ProgressMode.MANUAL, label: 'Set by hand'},
-];
 
 /**
  * A project's settings, used now and then rather than every day: its area,

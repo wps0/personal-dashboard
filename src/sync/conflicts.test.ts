@@ -44,7 +44,7 @@ group('describe', () => {
     expect(views).toContainEqual({
       what: 'Task “Local title”',
       field: 'due date',
-      local: '2026-10-20',
+      local: 'Tue, 20 Oct 2026',
       remote: 'Empty',
     });
     expect(views).toContainEqual({
@@ -76,9 +76,9 @@ group('describe', () => {
       ),
     ).toEqual({
       what: 'Settings',
-      field: 'defaultEventMinutes',
-      local: '30',
-      remote: '45',
+      field: 'default event length',
+      local: '30m',
+      remote: '45m',
     });
     expect(
       describe(
@@ -124,6 +124,96 @@ group('describe', () => {
     expect(
       describe({path: ['workLog', 'h', 'hours'], local: 7.5, remote: 8}, data),
     ).toMatchObject({what: 'Work log on 14 Oct, 7h 30m', field: 'hours'});
+  });
+
+  it('says every value in words, never as it’s stored', () => {
+    const data = base();
+    const [p, q] = data.projects;
+    const item = data.items[0];
+    const alloc = data.allocations[0];
+    const event = data.events[0];
+    const words = (path: string[], local: unknown, remote: unknown) => {
+      const v = describe({path, local, remote}, data);
+      return [v.field, v.local, v.remote];
+    };
+    const {WEEK, DAY} = pb.RecurrenceUnit;
+    const task = ['items', item.id];
+    expect(words([...task, 'projectId'], p.id, q.id)).toEqual([
+      'project',
+      p.name,
+      q.name,
+    ]);
+    expect(words([...task, 'projectId'], 'gone', q.id)[1]).toBe(
+      'A deleted project',
+    );
+    expect(words([...task, 'status'], 2, 3)).toEqual([
+      'status',
+      'In progress',
+      'Done',
+    ]);
+    expect(words([...task, 'kind'], 2, 4)[1]).toBe('Assignment');
+    expect(words([...task, 'estimateHours'], 8 / 3, 1.5)).toEqual([
+      'estimate',
+      '2h 40m',
+      '1h 30m',
+    ]);
+    expect(
+      words(['allocations', alloc.id, 'itemId'], item.id, 'gone').slice(1),
+    ).toEqual([item.title, 'A deleted task']);
+    const ev = ['events', event.id];
+    expect(words([...ev, 'end'], '23:59', '20:00').slice(1)).toEqual([
+      '00:00',
+      '20:00',
+    ]);
+    expect(words([...ev, 'color'], 11, 0).slice(1)).toEqual([
+      'Tomato',
+      'Default',
+    ]);
+    expect(words([...ev, 'kind'], 0, 1).slice(1)).toEqual([
+      'Event',
+      'Reserved time',
+    ]);
+    expect(
+      words(
+        [...ev, 'recurrence'],
+        create(pb.RecurrenceSchema, {unit: DAY, interval: 1}),
+        undefined,
+      ),
+    ).toEqual(['repeat', 'Daily', 'Empty']);
+    expect(words([...ev, 'recurrence', 'unit'], DAY, WEEK)).toEqual([
+      'repeat › every',
+      'Days',
+      'Weeks',
+    ]);
+    expect(words(['projects', p.id, 'progressMode'], 1, 2).slice(1)).toEqual([
+      'Items done',
+      'Hours spent / estimate',
+    ]);
+    expect(words(['settings', 'weekStart'], 0, 1)).toEqual([
+      'week starts on',
+      'Sunday',
+      'Monday',
+    ]);
+    expect(words(['settings', 'defaultCalendarView'], 2, 4).slice(1)).toEqual([
+      '3 days',
+      'Month',
+    ]);
+    expect(
+      words(['settings', 'weekWorkTargets', '2026-10-12'], 40, 32),
+    ).toEqual(['week’s work target › 12 Oct', '40h', '32h']);
+    expect(
+      words(['settings', 'dayCapacity', '2026-10-12', 'delta'], -1.5, 2),
+    ).toEqual(['capacity › 12 Oct › adjustment', '−1h 30m', '+2h']);
+    const rule = (from: string, adjustment: number) =>
+      create(pb.CapacityRuleSchema, {from, adjustment});
+    const first = rule('0000-01-01', 0);
+    expect(
+      words(
+        ['settings', 'capacityRules'],
+        [first, rule('2026-10-12', -3)],
+        [first],
+      ),
+    ).toEqual(['capacity', '−3h a day from Mon, 12 Oct 2026', '±0h a day']);
   });
 
   it('names a project’s group, and an item’s group by its name', () => {

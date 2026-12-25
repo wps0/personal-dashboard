@@ -1,6 +1,27 @@
-import {fmtDuration} from '../format';
-import {monthName, shortDate} from '../model/dates';
-import type {AppData, ItemGroup} from '../model/types';
+import {EVENT_COLORS} from '../event_colors';
+import {
+  CAL_VIEW_OPTIONS,
+  fmtDuration,
+  kindName,
+  PROGRESS_OPTIONS,
+} from '../format';
+import * as pb from '../gen/dashboard/data_pb';
+import type {CapacityRule} from '../model/capacity';
+import {
+  formatDateTime,
+  formatMedium,
+  isISODate,
+  monthName,
+  shortDate,
+} from '../model/dates';
+import {
+  describeRecurrence,
+  weekdayName,
+  type Recurrence,
+} from '../model/recurrence';
+import {statusLabel} from '../model/selectors';
+import {showEnd} from '../model/time';
+import type {AppData, ItemGroup, ItemKind, ItemStatus} from '../model/types';
 import {same, withoutOrphans, type Conflict} from './merge';
 
 export type Side = 'local' | 'remote';
@@ -60,7 +81,103 @@ const FIELDS: Record<string, string> = {
   weekWorkTargets: 'week’s work target',
   workLabel: 'work label',
   googleTasks: 'Google Tasks',
+  weekStart: 'week starts on',
+  defaultEventMinutes: 'default event length',
+  defaultCalendarView: 'default calendar view',
+  capacityRules: 'capacity',
+  dayCapacity: 'capacity',
+  delta: 'adjustment',
+  override: 'fixed value',
+  usos: 'USOS',
+  source: 'classes from',
+  unit: 'every',
+  interval: 'interval',
+  until: 'until',
+  note: 'note',
+  editedAt: 'edited',
 };
+
+const hours = (v: unknown) => fmtDuration(v as number);
+const date = (v: unknown) =>
+  isISODate(v as string) ? formatMedium(v as string) : (v as string);
+/** Hours added or taken away: "+2h", "−1h 30m", "±0h". */
+const change = (v: unknown) => {
+  const h = v as number;
+  return `${h > 0 ? '+' : h < 0 ? '−' : '±'}${fmtDuration(Math.abs(h))}`;
+};
+const labelOf = (options: {value: unknown; label: string}[]) => (v: unknown) =>
+  options.find(o => o.value === v)?.label ?? 'Not set';
+
+/** A record's name by its id; `kind` for one deleted since. */
+function nameOf(
+  list: ({id: string} & ({name: string} | {title: string}))[],
+  id: unknown,
+  kind: string,
+): string {
+  const r = list.find(x => x.id === id);
+  if (!r) return `A deleted ${kind}`;
+  return 'name' in r ? r.name : r.title;
+}
+
+/** How a field's value reads, where it isn't as stored; some differ by section. */
+const WORDS: Record<
+  string,
+  (v: unknown, data: AppData, record?: Rec) => string
+> = {
+  status: v => statusLabel(v as ItemStatus),
+  'items.kind': v => kindName(v as ItemKind),
+  'events.kind': v => (v === pb.EventKind.RESERVED ? 'Reserved time' : 'Event'),
+  'events.color': v => EVENT_COLORS.find(c => c.color === v)?.name ?? 'Default',
+  projectId: (v, d) => nameOf(d.projects, v, 'project'),
+  areaId: (v, d) => nameOf(d.areas, v, 'area'),
+  itemId: (v, d) => nameOf(d.items, v, 'task'),
+  seriesId: (v, d) => nameOf(d.events, v, 'event'),
+  date,
+  dueDate: date,
+  startDate: date,
+  heldOn: date,
+  seriesDate: date,
+  until: date,
+  end: v => showEnd(v as string),
+  editedAt: v => formatDateTime(new Date(v as string)),
+  estimateHours: hours,
+  plannedHours: hours,
+  actualHours: hours,
+  hours,
+  workTarget: hours,
+  weekWorkTargets: hours,
+  override: hours,
+  delta: change,
+  defaultEventMinutes: v => fmtDuration((v as number) / 60),
+  manualProgress: v => `${v as number}%`,
+  progressMode: labelOf(PROGRESS_OPTIONS),
+  defaultCalendarView: labelOf(CAL_VIEW_OPTIONS),
+  weekStart: v => weekdayName((v as pb.Weekday) || pb.Weekday.SUNDAY),
+  unit: v => (v === pb.RecurrenceUnit.WEEK ? 'Weeks' : 'Days'),
+  recurrence: (v, _, event) =>
+    event
+      ? describeRecurrence(v as Recurrence, event.date as string)
+      : 'Edited',
+  capacityRules: v => {
+    const rule = (v as CapacityRule[]).at(-1);
+    if (!rule) return 'Not set';
+    const from = rule.from > '0000-01-01' ? ` from ${date(rule.from)}` : '';
+    return `${change(rule.adjustment)} a day${from}`;
+  },
+  source: v =>
+    (v as {case?: string}).case === 'icalUrl'
+      ? 'An iCal link'
+      : 'Google Calendar',
+};
+
+/** The words for `path`'s value: its field's, or those of the field it's in. */
+function wordsFor(section: string, path: string[]) {
+  for (const f of [...path].reverse()) {
+    const words = WORDS[`${section}.${f}`] ?? WORDS[f];
+    if (words) return words;
+  }
+  return undefined;
+}
 
 interface Rec {
   id: string;
@@ -125,7 +242,7 @@ export function describe(c: Conflict, data: AppData): ConflictView {
       break;
     case 'workLog': {
       const w = find(data.workLog);
-      what = `Work log${w?.date ? ` on ${shortDate(w.date as string)}` : ''}${w?.start ? `, ${w.start as string} – ${w.end as string}` : typeof w?.hours === 'number' ? `, ${fmtDuration(w.hours)}` : ''}`;
+      what = `Work log${w?.date ? ` on ${shortDate(w.date as string)}` : ''}${w?.start ? `, ${w.start as string} – ${showEnd(w.end as string)}` : typeof w?.hours === 'number' ? `, ${fmtDuration(w.hours)}` : ''}`;
       break;
     }
     case 'dayNotes':
@@ -145,11 +262,20 @@ export function describe(c: Conflict, data: AppData): ConflictView {
       fieldPath = [];
   }
   const record = fieldPath.length === 0;
+  const words = wordsFor(section, fieldPath);
+  const event = section === 'events' ? find(data.events) : undefined;
+  const say = (v: unknown) => {
+    if (named) return named(v);
+    if (v === undefined || !words) return show(v, record);
+    return show(words(v, data, event), record);
+  };
   return {
     what: what.trim(),
-    field: fieldPath.map(f => FIELDS[f] ?? f).join(' › '),
-    local: named ? named(c.local) : show(c.local, record),
-    remote: named ? named(c.remote) : show(c.remote, record),
+    field: fieldPath
+      .map(f => FIELDS[f] ?? (isISODate(f) ? shortDate(f) : f))
+      .join(' › '),
+    local: say(c.local),
+    remote: say(c.remote),
   };
 }
 
@@ -164,15 +290,14 @@ function groupName(groups: ItemGroup[]) {
 /** A value as short text: a whole record shows as edited or deleted. */
 function show(v: unknown, record: boolean): string {
   if (v === undefined) return record ? 'Deleted' : 'Empty';
-  if (record && typeof v === 'object' && v !== null) return 'Edited';
+  if (typeof v === 'object') return 'Edited';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (typeof v === 'string') {
     const s = v.replace(/\s+/g, ' ').trim();
     if (!s) return 'Empty';
     return s.length > 120 ? `${s.slice(0, 119)}…` : s;
   }
-  if (typeof v === 'number') return String(v);
-  return JSON.stringify(v);
+  return String(v);
 }
 
 /**

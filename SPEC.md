@@ -903,7 +903,8 @@ Google Drive sync.
   other changed records in the same list; if both reordered it, this
   device's order wins. If both changed the same field, this device's value
   wins for now and the toast offers **Review**: a dialog lists each conflict
-  (record, field, both values) with this device's or the other device's
+  (record, field, both values, written as the app shows them: names, "2h 40m",
+  "Tue, 12 Jan 2027") with this device's or the other device's
   version to pick, and applying it never overwrites a value edited since (it
   can be undone). Until then a button in the header (and a line in
   Settings) shows how many are waiting and opens the review. An edit wins over a
