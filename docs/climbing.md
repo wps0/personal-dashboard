@@ -13,7 +13,7 @@ now: the log has gyms only (see Data model).
   it, and it links back; nothing else connects them.
 - **You log by grade:** when you top a problem, tap its grade. A flash is
   one tap; if it took more tries, tap the number of tries first. Undo is in
-  the bar at the bottom.
+  the bar that shows after it.
 - **Colours are optional:** a label you can add to a climb afterwards, to
   tell problems apart. They're never part of logging, and no chart uses
   them.
@@ -238,7 +238,8 @@ The prototype keeps the other two for comparison (`?look=panes`,
   - at the bottom, in the thumb's reach: the tries (**Flash**, 2, 3, 4, 5,
     6+; 6+ turns into a counter), then the grades as big buttons, each with
     tonight's count;
-  - the undo bar.
+  - the undo bar, over the list, so that the buttons don't move when it
+    comes and goes.
 - **A climb, tapped in the list:** a sheet to change its grade and tries,
   add a colour or a name, or delete it.
 - **On a board:** the same, with the board's grade buttons, and the angle
