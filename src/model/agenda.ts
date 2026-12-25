@@ -5,15 +5,18 @@
  */
 import type {GEvent} from '../google/events';
 import {eventsByDay} from './recurrence';
-import {isReserved, reservedByDay, type ReservedSpan} from './reserved';
-import {toMinutes} from './time';
+import {eventLength} from './pieces';
+import {isReserved} from './reserved';
+import {endsNextDay, toMinutes} from './time';
 import type {Allocation, CalendarEvent, ISODate} from './types';
 
-/** Something at a set time; `start` and `end` in minutes after midnight. */
+/**
+ * Something at a set time; `start` and `end` in minutes after midnight, over
+ * 24 h for an end the next day.
+ */
 export type AgendaEntry = {start: number; end: number} & (
-  | {kind: 'event'; event: CalendarEvent}
+  | {kind: 'event' | 'reserved'; event: CalendarEvent}
   | {kind: 'google'; event: GEvent}
-  | {kind: 'reserved'; span: ReservedSpan}
   | {kind: 'session'; alloc: Allocation}
 );
 
@@ -28,9 +31,9 @@ export interface DayAgenda {
 }
 
 /**
- * The agenda of `day`. Reserved time shows only when it's within the day
- * (work, the gym): a piece of one past midnight (sleep) says nothing a
- * list needs.
+ * The agenda of `day`. An event past midnight is on the day it starts.
+ * Reserved time shows only when it's within the day (work, the gym): one
+ * past midnight (sleep) says nothing a list needs.
  */
 export function dayAgenda(
   day: ISODate,
@@ -47,22 +50,21 @@ export function dayAgenda(
 ): DayAgenda {
   const timed: AgendaEntry[] = [];
   const allDay: CalendarEvent[] = [];
-  const own = eventsByDay(
-    events.filter(e => !isReserved(e)),
-    [day],
-  ).get(day)!;
-  for (const event of own)
-    if (event.allDay) allDay.push(event);
-    else
-      timed.push({
-        kind: 'event',
-        start: toMinutes(event.start),
-        end: toMinutes(event.end),
-        event,
-      });
-  for (const span of reservedByDay(events, [day]).get(day)!)
-    if (!span.wraps)
-      timed.push({kind: 'reserved', start: span.start, end: span.end, span});
+  for (const event of eventsByDay(events, [day]).get(day)!) {
+    const reserved = isReserved(event);
+    if (event.allDay) {
+      allDay.push(event);
+      continue;
+    }
+    if (reserved && endsNextDay(event)) continue;
+    const start = toMinutes(event.start);
+    timed.push({
+      kind: reserved ? 'reserved' : 'event',
+      start,
+      end: start + eventLength(event),
+      event,
+    });
+  }
   for (const event of google)
     if (!event.allDay)
       timed.push({

@@ -152,6 +152,7 @@ describe('an end at midnight', () => {
     expect(endLabel(24 * 60)).toBe('00:00');
     expect(endLabel(24 * 60 - 1)).toBe('00:00');
     expect(endLabel(23 * 60)).toBe('23:00');
+    expect(endLabel(26 * 60)).toBe('02:00');
   });
 
   it('keeps a whole length when the start moves', () => {

@@ -21,9 +21,9 @@ export function endMinutes(end: string): number {
   return end === MIDNIGHT_END ? 24 * 60 : toMinutes(end);
 }
 
-/** Whether a time range ends after midnight: its end isn't after its start. */
+/** Whether a time range ends after midnight: its end is before its start. */
 export function endsNextDay(range: {start: string; end: string}): boolean {
-  return endMinutes(range.end) <= toMinutes(range.start);
+  return endMinutes(range.end) < toMinutes(range.start);
 }
 
 /** An end time as shown: "00:00" for the day's end, stored as 23:59. */
@@ -31,9 +31,14 @@ export function showEnd(end: string): string {
   return end === MIDNIGHT_END ? '00:00' : end;
 }
 
-/** Minutes since midnight as a shown end time: the day's end is "00:00". */
+/**
+ * Minutes since midnight as a shown end time: the day's end is "00:00", and
+ * later is a time of the next day.
+ */
 export function endLabel(min: number): string {
-  return min >= 24 * 60 - 1 ? '00:00' : fromMinutes(min);
+  const day = 24 * 60;
+  if (min > day) return fromMinutes(min - day);
+  return min >= day - 1 ? '00:00' : fromMinutes(min);
 }
 
 /**
@@ -63,7 +68,7 @@ export function moveStart(
 }
 
 /**
- * Like `moveStart`, for a range that may end after midnight (reserved time):
+ * Like `moveStart`, for a range that may end after midnight (an event's):
  * keeps its length, ending the next day if it has to.
  */
 export function moveStartOvernight(

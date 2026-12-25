@@ -763,6 +763,13 @@ describe("changing a calendar entry's type", () => {
     expect(data().allocations).toHaveLength(1);
     expect(data().events).toEqual([]);
   });
+
+  it('keeps the length of a session that runs past midnight', () => {
+    const [id] = useStore.getState().addItems(projectId, [{title: 'Lab 4'}]);
+    useStore.getState().addAllocation(id, '2026-11-18', 3, '23:00');
+    sessionToEvent(data().allocations[0]);
+    expect(data().events[0]).toMatchObject({start: '23:00', end: '02:00'});
+  });
 });
 
 describe('addSessionFor', () => {
