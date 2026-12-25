@@ -16,13 +16,14 @@ import {
 import {Undo2, X} from 'lucide-react';
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import {CLIMB_TAB_SLIDE_MS, CLIMB_UNDO_BAR_MS} from '../config';
-import {href, type Route} from './router';
+import {holdBack, href, type Route} from './router';
 import {dismissBar, setNotice, undo, useClimb} from './store';
 
 type Tab = 'today' | 'progress' | 'history';
@@ -358,15 +359,18 @@ export function Section({
 
 /**
  * A form over the screen: from the bottom on a phone, a dialog in the
- * middle on a computer. Esc and a click beside it close it.
+ * middle on a computer. Esc, a click beside it and going back close it.
  */
 export function Sheet({
   label,
   onClose,
+  onBack = onClose,
   children,
 }: {
   label: string;
   onClose(): void;
+  /** Going back, if that does more than close it. */
+  onBack?(): void;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -383,6 +387,8 @@ export function Sheet({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  const back = useEffectEvent(onBack);
+  useEffect(() => holdBack(() => back()), []);
   return (
     <div
       className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50 md:fixed md:items-center md:justify-center md:p-6"

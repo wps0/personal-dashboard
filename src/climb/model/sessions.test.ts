@@ -80,6 +80,8 @@ describe('climbs', () => {
       tries: 2,
       name: 'the arête',
     });
+    // Nothing new, so nothing to undo.
+    expect(updateClimb(d, c, {tries: 2, comment: undefined})).toBe(d);
     expect(deleteClimb(d, c).sessions[0].climbs).toEqual([]);
   });
 

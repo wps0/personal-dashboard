@@ -110,6 +110,7 @@ the log gets you back:
 | You forget to log a climb | **+ climbs** on the finished session: the same panel as while climbing |
 | You climb without the phone | **+ session** in History: the gym, the date and the times, then its climbs |
 | You pick the wrong gym, day or time | **Edit** on the session; on another day, its climbs move along |
+| You go back with a climb open | It closes with your changes saved, and the screen stays; **Undo** takes them back |
 | You delete something by mistake | **Undo**, for the last 50 changes |
 
 ## What to measure

@@ -40,18 +40,21 @@ export function ClimbSheet({
   const listed = more ? scale(system) : grades;
   // The climb's own grade stays offered, should it be outside the buttons.
   const offered = listed.includes(logged) ? listed : [logged, ...listed];
-  const save = () => {
+  /** Saves the edit; going `back`, a time that isn't one stays as it was. */
+  const save = (back = false) => {
+    let note = '';
     let at = climb.at;
     // An untouched time keeps its seconds, and so its place in the list.
     if (time !== logTime) {
       const was = at ? timestampDate(at) : new Date();
       const day = dayOfTime(session, was, time);
       const typed = atTime(day, time);
-      if (!typed) {
+      if (!typed && !back) {
         setError('Times look like 18:30.');
         return;
       }
-      at = timestampFromDate(typed);
+      if (typed) at = timestampFromDate(typed);
+      else note = ', but not its time';
     }
     change(
       d =>
@@ -63,13 +66,17 @@ export function ClimbSheet({
           name: name.trim() || undefined,
           comment: comment.trim() || undefined,
         }),
-      `The ${timeOf(climb.at)} climb changed`,
+      `The ${timeOf(climb.at)} climb changed${note}`,
     );
     onClose();
   };
   const colours = place?.colours ?? [];
   return (
-    <Sheet label={`Climb at ${timeOf(climb.at)}`} onClose={onClose}>
+    <Sheet
+      label={`Climb at ${timeOf(climb.at)}`}
+      onClose={onClose}
+      onBack={() => save(true)}
+    >
       <div className="mb-3 flex items-center">
         <h2 className="flex-1 text-[17px] font-semibold text-strong">
           Climb at {timeOf(climb.at)}
@@ -190,7 +197,7 @@ export function ClimbSheet({
       {error && <p className="mt-2 text-[14px] text-danger">{error}</p>}
       <button
         type="button"
-        onClick={save}
+        onClick={() => save()}
         className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-accent text-[16px] font-semibold text-on-accent"
       >
         Save
