@@ -2,6 +2,7 @@
 
 import {ChevronLeft, ChevronRight, X} from 'lucide-react';
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -85,7 +86,7 @@ function verdict(
     const top = weeks.reduce((a, b) => (b.need > a.need ? b : a));
     return {
       main: 'Your plans fit.',
-      rest: `The busiest week is the one of ${shortDate(top.start)}, with ${h(top.need)} of the ${h(top.room)} you can do.`,
+      rest: `The busiest week is the one of ${shortDate(top.start)}, with ${h(top.need)} of its ${h(top.room)} capacity.`,
     };
   }
   const i = weeks.indexOf(over[0]);
@@ -103,8 +104,8 @@ function verdict(
     return {
       main: (
         <>
-          The week of {shortDate(run[0].start)} needs {h(run[0].need)}. You can
-          do {h(run[0].room)}.
+          The week of {shortDate(run[0].start)} needs {h(run[0].need)}. Its
+          capacity is {h(run[0].room)}.
         </>
       ),
       rest: also,
@@ -118,10 +119,10 @@ function verdict(
   return {
     main: (
       <>
-        {when} your plans need {need}h a week. You do {pace}h.
+        {when} your plans need {need}h a week. Your capacity is {pace}h.
       </>
     ),
-    rest: `That’s ${h(run.reduce((s, w) => s + w.need - w.room, 0))} too much in all. ${also}`,
+    rest: `That’s ${h(run.reduce((s, w) => s + w.need - w.room, 0))} over in all. ${also}`,
   };
 }
 
@@ -176,17 +177,15 @@ export function PlanView() {
   if (phone) return <PhonePlan {...common} say={say} />;
   return (
     <div className="flex h-full">
-      <div className="scroll-thin min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-10">
-        <div className="flex items-start gap-6">
+      <div className="scroll-thin min-w-0 flex-1 overflow-y-auto px-6 pb-10">
+        <div className="flex items-start gap-6 pt-4">
           <div className="min-w-0 flex-1">
-            <h1 className="max-w-[34ch] text-[26px] leading-tight font-semibold tracking-tight text-balance text-strong">
+            <h1 className="text-[17px] leading-tight font-semibold text-strong">
               {say.main}
             </h1>
-            <p className="mt-1.5 max-w-[70ch] text-[14px] text-dim">
-              {say.rest}
-            </p>
+            <p className="mt-0.5 text-[13px] text-dim">{say.rest}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-1 pt-1">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               className="icon-btn"
               aria-label="Earlier"
@@ -245,12 +244,25 @@ interface Common {
 }
 
 const LEFT = 'w-52 shrink-0 pr-4';
+const LEFT_WIDTH = 208;
 /** One hour's height in a project's row. */
-const HOUR = 4.5;
+const HOUR = 6;
+/** Lines a row's milestone names may take, and one's height. */
+const NAME_LINES = 3;
+const NAME_HEIGHT = 15;
 
 function Chart(c: Common) {
   const {rows, weeks, hidden, setHidden, today, from, zoom, open, setOpen} = c;
   const areas = useStore(s => s.data.areas);
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(1000);
+  useEffect(() => {
+    const seen = new ResizeObserver(([e]) =>
+      setWidth(e.contentRect.width - LEFT_WIDTH),
+    );
+    seen.observe(frame.current!);
+    return () => seen.disconnect();
+  }, []);
   const days = zoom * 7;
   const pos = (d: ISODate) => (daysBetween(from, d) / days) * 100;
   const max = Math.max(...weeks.map(w => Math.max(w.need, w.room)), 1) * 1.1;
@@ -261,7 +273,7 @@ function Chart(c: Common) {
     if (months.at(-1)?.key !== m) months.push({key: m, at: i, to: i + 1});
     else months.at(-1)!.to = i + 1;
   }
-  // The line of what you can do, stepping from week to week.
+  // The capacity line, stepping from week to week.
   const line = weeks
     .map(
       (w, i) =>
@@ -276,6 +288,16 @@ function Chart(c: Common) {
           className="absolute inset-y-0 bg-raised"
           style={{left: `${(open / zoom) * 100}%`, width: `${100 / zoom}%`}}
         />
+      )}
+      {weeks.map(
+        (w, i) =>
+          w.over && (
+            <span
+              key={w.start}
+              className="absolute inset-y-0 bg-danger/8"
+              style={{left: `${(i / zoom) * 100}%`, width: `${100 / zoom}%`}}
+            />
+          ),
       )}
       {months.slice(1).map(m => (
         <span
@@ -293,145 +315,142 @@ function Chart(c: Common) {
     </div>
   );
   return (
-    <div className="mt-6">
-      <div className="flex">
-        <div
-          className={`${LEFT} flex flex-col justify-end gap-1 pb-1 text-[12px] text-dim`}
-        >
-          {areas.map(a => {
-            const on = !hidden.includes(a.id);
-            return (
-              <label key={a.id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={() =>
-                    setHidden(
-                      on ? [...hidden, a.id] : hidden.filter(x => x !== a.id),
-                    )
-                  }
-                />
-                <span
-                  className={`h-2.5 w-2.5 ${on ? '' : 'opacity-30'}`}
-                  style={{background: a.color}}
-                />
-                <span className={on ? 'text-fg' : ''}>{a.name}</span>
-              </label>
-            );
-          })}
-        </div>
-        <div className="relative h-56 flex-1">
-          {grid}
-          <div className="absolute inset-0 flex">
-            {weeks.map((w, i) => (
-              <button
-                key={w.start}
-                onClick={() => setOpen(open === i ? undefined : i)}
-                aria-pressed={open === i}
-                title={`Week of ${shortDate(w.start)}: ${h(w.need)} needed, ${h(w.room)} to spend`}
-                className="group relative h-full flex-1"
-              >
-                <span
-                  className="absolute inset-x-px bottom-0 flex flex-col-reverse overflow-hidden"
-                  style={{height: `${pct(w.need)}%`}}
-                >
-                  {w.byArea.map(
-                    a =>
-                      a.hours > 0 && (
-                        <span
-                          key={a.id}
-                          className="opacity-60 group-hover:opacity-90"
-                          style={{background: a.color, flexGrow: a.hours}}
-                        />
-                      ),
-                  )}
-                </span>
-                {w.over && (
+    <div ref={frame}>
+      <div className="sticky top-0 z-20 -mx-6 border-b border-line bg-bg px-6 pt-3 pb-1">
+        <div className="flex">
+          <div className={LEFT} />
+          <div className="relative h-5 flex-1 text-[12px] text-dim">
+            {months.map(
+              m =>
+                m.to - m.at > 9 && (
                   <span
-                    className="absolute inset-x-px"
-                    style={{
-                      bottom: `${pct(w.room)}%`,
-                      height: `${pct(w.need - w.room)}%`,
-                      background: HATCH,
-                    }}
-                  />
-                )}
-                {w.over && wide && (
-                  <span
-                    className="absolute inset-x-0 text-center text-[13px] font-semibold text-strong tabular-nums"
-                    style={{bottom: `calc(${pct(w.need)}% + 3px)`}}
+                    key={m.key}
+                    className="absolute pl-1.5 font-medium text-fg"
+                    style={{left: `${(m.at / days) * 100}%`}}
                   >
-                    {Math.round(w.need)}
+                    {monthName(m.key)
+                      .split(' ')[0]
+                      .slice(0, zoom > 40 ? 3 : 9)}
                   </span>
-                )}
-              </button>
-            ))}
+                ),
+            )}
           </div>
-          <svg
-            viewBox={`0 0 ${zoom} 100`}
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            aria-hidden
+        </div>
+
+        <div className="flex">
+          <div
+            className={`${LEFT} flex flex-wrap content-end gap-x-3 gap-y-0.5 text-[12px] text-dim`}
           >
-            <path
-              d={line}
-              fill="none"
-              stroke="var(--color-strong)"
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-          {wide &&
-            weeks.map((w, i) => {
-              if (!w.note || weeks[i - 1]?.note === w.note) return null;
+            {areas.map(a => {
+              const on = !hidden.includes(a.id);
               return (
-                <span
-                  key={w.start}
-                  className="pointer-events-none absolute text-[12px] whitespace-nowrap text-fg"
-                  style={
-                    w.over
-                      ? {
-                          left: `${(i / zoom) * 100}%`,
-                          bottom: `calc(${pct(w.need)}% + 22px)`,
-                        }
-                      : {
-                          left: `${(i / zoom) * 100}%`,
-                          bottom: `calc(${pct(w.room)}% + 5px)`,
-                        }
-                  }
-                >
-                  {w.note}
-                  {weeks[i + 1]?.note === w.note && `, ${h(w.room)}`}
-                </span>
+                <label key={a.id} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() =>
+                      setHidden(
+                        on ? [...hidden, a.id] : hidden.filter(x => x !== a.id),
+                      )
+                    }
+                  />
+                  <span
+                    className={`h-2.5 w-2.5 ${on ? '' : 'opacity-30'}`}
+                    style={{background: a.color}}
+                  />
+                  <span className={on ? 'text-fg' : ''}>{a.name}</span>
+                </label>
               );
             })}
-          {wide && (
-            <span
-              className="pointer-events-none absolute right-0 text-[12px] text-fg"
-              style={{bottom: `calc(${pct(weeks.at(-1)!.room)}% + 5px)`}}
-            >
-              what you can do, {h(weeks.at(-1)!.room)}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="flex border-t border-strong/80">
-        <div className={LEFT} />
-        <div className="relative h-7 flex-1 text-[12px] text-dim">
-          {months.map(
-            m =>
-              m.to - m.at > 9 && (
-                <span
-                  key={m.key}
-                  className="absolute top-1.5 pl-1.5 font-medium text-fg"
-                  style={{left: `${(m.at / days) * 100}%`}}
+          </div>
+          <div className="relative h-20 flex-1 border-b border-strong/80">
+            {grid}
+            <div className="absolute inset-0 flex">
+              {weeks.map((w, i) => (
+                <button
+                  key={w.start}
+                  onClick={() => setOpen(open === i ? undefined : i)}
+                  aria-pressed={open === i}
+                  title={`Week of ${shortDate(w.start)}: ${h(w.need)} needed, capacity ${h(w.room)}`}
+                  className="group relative h-full flex-1"
                 >
-                  {monthName(m.key)
-                    .split(' ')[0]
-                    .slice(0, zoom > 40 ? 3 : 9)}
-                </span>
-              ),
-          )}
+                  <span
+                    className="absolute inset-x-px bottom-0 flex flex-col-reverse overflow-hidden"
+                    style={{height: `${pct(w.need)}%`}}
+                  >
+                    {w.byArea.map(
+                      a =>
+                        a.hours > 0 && (
+                          <span
+                            key={a.id}
+                            className="opacity-60 group-hover:opacity-90"
+                            style={{background: a.color, flexGrow: a.hours}}
+                          />
+                        ),
+                    )}
+                  </span>
+                  {w.over && (
+                    <span
+                      className="absolute inset-x-px"
+                      style={{
+                        bottom: `${pct(w.room)}%`,
+                        height: `${pct(w.need - w.room)}%`,
+                        background: HATCH,
+                      }}
+                    />
+                  )}
+                  {w.over && wide && (
+                    <span
+                      className="absolute inset-x-0 text-center text-[11px] font-semibold text-strong tabular-nums"
+                      style={{bottom: `calc(${pct(w.need)}% + 1px)`}}
+                    >
+                      {Math.round(w.need)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <svg
+              viewBox={`0 0 ${zoom} 100`}
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              aria-hidden
+            >
+              <path
+                d={line}
+                fill="none"
+                stroke="var(--color-strong)"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            {wide && (
+              <span
+                className="pointer-events-none absolute right-0 text-[12px] text-fg"
+                style={{bottom: `calc(${pct(weeks.at(-1)!.room)}% + 3px)`}}
+              >
+                capacity {h(weeks.at(-1)!.room)}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex">
+          <div className={LEFT} />
+          <div className="relative h-4 flex-1 text-[11px] leading-4 text-dim">
+            {weeks.map(
+              (w, i) =>
+                w.note &&
+                weeks[i - 1]?.note !== w.note && (
+                  <span
+                    key={w.start}
+                    className="absolute whitespace-nowrap"
+                    style={{left: `${(i / zoom) * 100}%`}}
+                  >
+                    {w.note}
+                  </span>
+                ),
+            )}
+          </div>
         </div>
       </div>
       {areas.map(a => {
@@ -442,7 +461,7 @@ function Chart(c: Common) {
             <section
               key={a.id}
               aria-label={a.name}
-              className={`mt-2 ${off ? 'opacity-40' : ''}`}
+              className={off ? 'opacity-40' : ''}
             >
               {mine.map(r => (
                 <ProjectRow
@@ -453,6 +472,7 @@ function Chart(c: Common) {
                   days={days}
                   today={today}
                   zoom={zoom}
+                  width={width}
                 >
                   {grid}
                 </ProjectRow>
@@ -473,6 +493,7 @@ function ProjectRow({
   days,
   today,
   zoom,
+  width,
   children,
 }: {
   row: Row;
@@ -481,6 +502,8 @@ function ProjectRow({
   days: number;
   today: ISODate;
   zoom: number;
+  /** The chart's width in px. */
+  width: number;
   children: ReactNode;
 }) {
   const {project, start, due, spent, left, milestones, unknown} = row;
@@ -518,12 +541,29 @@ function ProjectRow({
   const shown = milestones.filter(
     m => !m.done && pos(m.date) >= 0 && pos(m.date) <= 100,
   );
+  // From the last: an earlier name that has no room goes a line lower, so the
+  // line down to it passes left of the later names.
+  const starts: number[] = [];
+  const names = [...shown].reverse().map(m => {
+    const x = (pos(m.date) / 100) * width;
+    const long = m.title.length * 6.3 + 10;
+    const left = Math.min(x - 3, width - long);
+    let line = 0;
+    while (line < NAME_LINES && (starts[line] ?? Infinity) < left + long)
+      line++;
+    if (line === NAME_LINES) return {m, x, left, line: -1};
+    starts[line] = left;
+    return {m, x, left: line ? left + 6 : left, line};
+  });
   const top = Math.max(...row.weeks, 0) * HOUR;
+  /** Where the bar stands, above the names. */
+  const base = 8 + Math.max(1, starts.length) * NAME_HEIGHT;
   return (
     <div className="flex">
       <a
         href={href({name: 'projects', id: project.id})}
-        className={`${LEFT} group flex flex-col justify-end pb-[18px]`}
+        className={`${LEFT} group flex flex-col justify-end`}
+        style={{paddingBottom: base - 17}}
       >
         <span className="truncate font-medium text-strong group-hover:underline">
           {project.name}
@@ -539,29 +579,38 @@ function ProjectRow({
       <div
         ref={box}
         className="group/row relative flex-1"
-        style={{height: Math.max(56, top + 34)}}
+        style={{height: Math.max(54, top + base + 10)}}
       >
         {children}
-        {row.weeks.map(
-          (x, i) =>
-            x > 0.05 && (
+        {row.weeks.map((x, i) => {
+          const from = Math.max((i / zoom) * 100, a);
+          const to = Math.min(((i + 1) / zoom) * 100, due ? b : 100);
+          return (
+            x > 0.05 &&
+            to > from && (
               <span
                 key={i}
                 className="absolute"
                 style={{
-                  left: `${(i / zoom) * 100}%`,
-                  width: `calc(${100 / zoom}% + 0.5px)`,
+                  left: `${from}%`,
+                  width: `calc(${to - from}% + 0.5px)`,
                   height: x * HOUR,
-                  bottom: 20,
+                  bottom: base,
                   background: quiet(color),
                 }}
               />
-            ),
-        )}
+            )
+          );
+        })}
         {due && b > a && (
           <span
-            className="absolute bottom-[19px] h-0.5"
-            style={{left: `${a}%`, width: `${b - a}%`, background: color}}
+            className="absolute h-0.5"
+            style={{
+              left: `${a}%`,
+              width: `${b - a}%`,
+              bottom: base - 1,
+              background: color,
+            }}
           >
             <span
               onPointerDown={drag('start')}
@@ -586,34 +635,32 @@ function ProjectRow({
             No end date. Place its {h(left)}
           </button>
         )}
-        {shown.map((m, i) => {
-          const x = pos(m.date);
-          const next = shown[i + 1] ? pos(shown[i + 1].date) : 106;
-          const flip = x > 90;
-          const nextFlips = next > 90 && next <= 100;
-          const named =
-            zoom < 40 && (flip || next - x > (nextFlips ? 21 : 7.5));
-          return (
-            <span
-              key={m.id}
-              title={`${m.title}, ${shortDate(m.date)}`}
-              className={`absolute bottom-0 flex items-center gap-1 text-[12px] ${flip ? 'flex-row-reverse' : ''}`}
-              style={
-                flip
-                  ? {right: `calc(${100 - x}% - 4px)`}
-                  : {
-                      left: `calc(${x}% - 4px)`,
-                      maxWidth: `calc(${next - x}% - 4px)`,
-                    }
-              }
-            >
+        {names.map(({m, x, left, line}) => (
+          <span key={m.id} title={`${m.title}, ${shortDate(m.date)}`}>
+            {line > 0 && (
               <span
-                className={`mb-[14px] h-2 w-2 shrink-0 ${m.exam ? 'rotate-45 bg-strong' : 'rounded-full border-2 border-strong bg-bg'}`}
+                className="absolute border-l border-dim/60"
+                style={{
+                  left: x,
+                  bottom: base - line * NAME_HEIGHT - 6,
+                  height: line * NAME_HEIGHT + 6,
+                }}
               />
-              {named && <span className="truncate text-fg">{m.title}</span>}
-            </span>
-          );
-        })}
+            )}
+            <span
+              className={`absolute h-2 w-2 ${m.exam ? 'rotate-45 bg-strong' : 'rounded-full border-2 border-strong bg-bg'}`}
+              style={{left: x - 4, bottom: base - 3}}
+            />
+            {line >= 0 && (
+              <span
+                className="absolute text-[12px] leading-[15px] whitespace-nowrap text-fg"
+                style={{left, bottom: base - 5 - (line + 1) * NAME_HEIGHT}}
+              >
+                {m.title}
+              </span>
+            )}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -668,7 +715,7 @@ function WeekPanel(c: Common & {open: number}) {
         {w.over ? (
           <>
             Your plans need <b className="text-strong">{h(w.need)}</b>,{' '}
-            {h(w.need - w.room)} more than you can do.
+            {h(w.need - w.room)} over capacity.
           </>
         ) : (
           <>
@@ -744,7 +791,7 @@ function WeekPanel(c: Common & {open: number}) {
         ))}
       </ul>
       <h3 className="mt-6 font-semibold text-strong">
-        What you can do{w.note ? `: ${w.note.toLowerCase()}` : ''}
+        Capacity{w.note ? ` (${w.note})` : ''}
       </h3>
       <div className="mt-1 flex items-center gap-2">
         <button
@@ -817,7 +864,7 @@ function PhonePlan(c: Common & {say: {main: ReactNode; rest: string}}) {
                   {Number(w.start.slice(8))}
                 </span>
                 <span className="min-w-0 flex-1 pb-2">
-                  <span className="relative block h-8">
+                  <span className="relative block h-5">
                     <span
                       className="absolute inset-y-0 left-0 flex"
                       style={{width: `${(w.need / max) * 100}%`}}
