@@ -19,6 +19,26 @@ export const BACKLOG_ROWS = 50;
 /** The same for the missed sessions above the backlog. */
 export const MISSED_ROWS = 20;
 
+// Long-term plan (views/plan_view.tsx, model/horizon.ts)
+
+/** The capacity of a week is the average of this many past ones. */
+export const PLAN_PACE_WEEKS = 8;
+/** The lengths the page offers, and the one it opens with. */
+export const PLAN_LENGTHS_WEEKS = [
+  {weeks: 13, label: 'Quarter'},
+  {weeks: 22, label: 'Semester'},
+  {weeks: 52, label: 'Year'},
+] as const;
+export const PLAN_WEEKS = 22;
+/** The weeks a phone lists. */
+export const PLAN_PHONE_WEEKS = 22;
+/** Weeks the page moves by at a time. */
+export const PLAN_STEP_WEEKS = 4;
+/** An hour a week in a project's row, in pixels. */
+export const PLAN_HOUR_PX = 6;
+/** Lines a project's task names may take; those with no room show on hover. */
+export const PLAN_NAME_LINES = 3;
+
 // Work page (views/work_view.tsx)
 
 /** Weeks shown before and after the one in focus when the page opens or jumps. */

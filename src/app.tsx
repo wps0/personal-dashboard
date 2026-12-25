@@ -24,6 +24,7 @@ import {useMediaQuery} from './hooks';
 import {useUi} from './ui';
 import {CalendarView} from './views/calendar_view';
 import {HomeView} from './views/home_view';
+import {PlanView} from './views/plan_view';
 import {TodayView} from './views/today_view';
 import {WeekPhoneView} from './views/week_phone_view';
 import {WeekView} from './views/week_view';
@@ -154,7 +155,7 @@ export function App() {
       <SignInPopup />
       <ShortcutDialogs />
       <Toaster />
-      <EscapeClosesProject route={route} />
+      <EscapeClosesPanel route={route} />
     </div>
   );
 }
@@ -167,6 +168,8 @@ function Page({route}: {route: Route}) {
       return <Week week={route.week} />;
     case 'calendar':
       return <CalendarView view={route.view} date={route.date} />;
+    case 'plan':
+      return <PlanView week={route.week} />;
     case 'projects':
       return <ProjectsView selectedId={route.id} />;
     case 'work':
@@ -195,7 +198,7 @@ function Week({week}: {week?: string}) {
  * A component of its own so that its overlay subscription re-renders only
  * itself: in App, opening any popover re-rendered the whole page.
  */
-function EscapeClosesProject({route}: {route: Route}) {
+function EscapeClosesPanel({route}: {route: Route}) {
   const overlayOpen = useUi(
     s =>
       s.openItemId !== null ||
@@ -204,9 +207,13 @@ function EscapeClosesProject({route}: {route: Route}) {
       s.draft !== null ||
       s.dialog !== null,
   );
-  const panelOpen = route.name === 'projects' && route.id !== undefined;
+  const panelOf =
+    (route.name === 'projects' && route.id !== undefined) ||
+    (route.name === 'plan' && route.week !== undefined)
+      ? route.name
+      : undefined;
   useEffect(() => {
-    if (!panelOpen || overlayOpen) return;
+    if (!panelOf || overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
       // defaultPrevented: a dropdown or popover already handled this Esc.
       if (
@@ -214,11 +221,11 @@ function EscapeClosesProject({route}: {route: Route}) {
         !e.defaultPrevented &&
         !isTyping(e.target as Element)
       )
-        navigate({name: 'projects'});
+        navigate({name: panelOf});
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panelOpen, overlayOpen]);
+  }, [panelOf, overlayOpen]);
   return null;
 }
 

@@ -8,6 +8,7 @@ export type Route =
   | {name: 'home'; date?: string}
   | {name: 'week'; week?: string}
   | {name: 'calendar'; view?: CalView; date?: string}
+  | {name: 'plan'; week?: string}
   | {name: 'projects'; id?: string}
   | {name: 'work'; week?: string}
   | {name: 'settings'};
@@ -23,6 +24,8 @@ function parseHash(hash: string): Route {
         : undefined;
       return {name: 'calendar', view, date: view ? parts[2] : parts[1]};
     }
+    case 'plan':
+      return {name: 'plan', week: parts[1]};
     case 'projects':
     case 'project': // old links
       return {name: 'projects', id: parts[1]};
@@ -47,6 +50,8 @@ export function href(route: Route): string {
       return route.view || route.date
         ? `#/calendar/${route.view ?? 'week'}${route.date ? `/${route.date}` : ''}`
         : '#/calendar';
+    case 'plan':
+      return route.week ? `#/plan/${route.week}` : '#/plan';
     case 'projects':
       return route.id ? `#/projects/${route.id}` : '#/projects';
     case 'work':

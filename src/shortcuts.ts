@@ -25,6 +25,7 @@ interface KeyLike {
 const PAGES = [
   'home',
   'week',
+  'plan',
   'projects',
   'calendar',
   'work',
@@ -83,7 +84,7 @@ export function actionFor(e: KeyLike): Action | null {
     case 'ArrowRight':
       return {type: 'move', dir: 'right'};
     default:
-      if (/^[1-6]$/.test(e.key))
+      if (/^[1-7]$/.test(e.key))
         return {type: 'page', page: PAGES[Number(e.key) - 1]};
       return null;
   }
@@ -99,7 +100,7 @@ export const SHORTCUT_HELP: {group: string; keys: [string, string][]}[] = [
       ['t', 'Today'],
       ['g', 'Go to date'],
       ['h / l', 'Previous / next tab'],
-      ['1 – 6', 'Home · Week · Projects · Calendar · Work · Settings'],
+      ['1 – 7', 'Home · Week · Plan · Projects · Calendar · Work · Settings'],
     ],
   },
   {
