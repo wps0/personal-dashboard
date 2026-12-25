@@ -4,13 +4,14 @@
  */
 
 import {setPlanCapacity, setWeekCapacity} from '../actions';
-import {shortDate} from '../model/dates';
+import {monthName} from '../model/dates';
 import type {PastWeek, PlanWeek} from '../model/horizon';
+import {href} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 import {BufferedInput} from './buffered';
 import {HoursInput} from './hours_input';
-import {wholeHours} from './plan_parts';
+import {weekRange, wholeHours} from './plan_parts';
 import {Popover, PopoverContent, PopoverTrigger} from './ui/popover';
 
 export function CapacityNote({
@@ -137,7 +138,10 @@ export function WeekCapacity({
   );
 }
 
-/** The hours of each week gone by, and their average as a line. */
+/**
+ * The hours of each week gone by, their average as a line, and the week's
+ * Monday, which opens the week in the calendar.
+ */
 function PastWeeks({past, average}: {past: PastWeek[]; average: number}) {
   const max = Math.max(1, ...past.map(w => w.hours));
   return (
@@ -155,17 +159,26 @@ function PastWeeks({past, average}: {past: PastWeek[]; average: number}) {
           style={{bottom: `${(average / max) * 100}%`}}
         />
       </div>
-      <div className="flex text-center text-strong tabular-nums">
+      <div className="flex text-center tabular-nums">
         {past.map(w => (
-          <span key={w.start} className="flex-1">
-            {Math.round(w.hours)}
-          </span>
+          <a
+            key={w.start}
+            href={href({name: 'calendar', view: 'week', date: w.start})}
+            title={`${weekRange(w.start)}, in the calendar`}
+            className="group flex-1 rounded-b-md hover:bg-raised"
+          >
+            <span className="block text-strong">{Math.round(w.hours)}h</span>
+            <span className="block text-[11px] leading-tight text-accent group-hover:underline max-sm:pb-2">
+              {Number(w.start.slice(8))}
+              <br />
+              {monthName(w.start.slice(0, 7)).slice(0, 3)}
+            </span>
+          </a>
         ))}
       </div>
-      <div className="flex justify-between text-[12px] text-dim">
-        <span>Week of {shortDate(past[0].start)}</span>
-        {past.length > 1 && <span>{shortDate(past.at(-1)!.start)}</span>}
-      </div>
+      <p className="mt-1 text-[12px] text-dim">
+        Dates are Mondays; each opens that week in the calendar.
+      </p>
     </div>
   );
 }
