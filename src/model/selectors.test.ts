@@ -169,6 +169,19 @@ describe('backlogItems', () => {
     expect(backlogItems(d, TODAY)).toEqual([{item: d.items[0], remaining: 1}]);
   });
 
+  it('leaves out a task planned to the minute, whatever its sessions’ lengths', () => {
+    const d = fixture();
+    d.projects = [project()];
+    d.items = [item('x', {estimateHours: 70 / 60})];
+    // As hours, 10 + 15 + 45 minutes add up to a hair under 1h 10m.
+    d.allocations = [
+      alloc('1', 'x', TODAY, 10 / 60),
+      alloc('2', 'x', '2026-10-11', 15 / 60),
+      alloc('3', 'x', '2026-10-12', 45 / 60),
+    ];
+    expect(backlogItems(d, TODAY)).toEqual([]);
+  });
+
   it('hides unestimated items with an open or upcoming allocation, and missed ones', () => {
     const d = fixture();
     d.projects = [project()];
