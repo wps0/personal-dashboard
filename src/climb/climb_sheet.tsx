@@ -1,10 +1,12 @@
 /** @fileoverview Editing a logged climb, during the session or after it. */
 
+import {timestampDate, timestampFromDate} from '@bufbuild/protobuf/wkt';
 import {Minus, Plus, Trash2} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {type Climb, type GradeSystem, type Place} from './model/data';
 import {gradeOf, labelOf, scale} from './model/grades';
 import {deleteClimb, timeOf, updateClimb} from './model/sessions';
+import {atTime, isoDate} from './model/dates';
 import {change} from './store';
 import {Swatch} from './ui';
 
@@ -29,6 +31,9 @@ export function ClimbSheet({
   const [colourId, setColourId] = useState(climb.colourId);
   const [name, setName] = useState(climb.name ?? '');
   const [comment, setComment] = useState(climb.comment ?? '');
+  const logTime = timeOf(climb.at);
+  const [time, setTime] = useState(logTime);
+  const [error, setError] = useState('');
   const [more, setMore] = useState(false);
   const listed = more ? scale(system) : grades;
   // The climb's own grade stays offered, should it be outside the buttons.
@@ -39,11 +44,22 @@ export function ClimbSheet({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const save = () => {
+    let at = climb.at;
+    // An untouched time keeps its seconds, and so its place in the list.
+    if (time !== logTime) {
+      const day = isoDate(at ? timestampDate(at) : new Date());
+      const typed = atTime(day, time);
+      if (!typed) {
+        setError('Times look like 18:30.');
+        return;
+      }
+      at = timestampFromDate(typed);
+    }
     change(
       d =>
         updateClimb(d, climb.id, {
+          at,
           grade: grade === logged ? climb.grade : gradeOf(system, grade),
-
           tries,
           colourId,
           name: name.trim() || undefined,
@@ -104,7 +120,16 @@ export function ClimbSheet({
           )}
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <span className="flex-1 text-[12px] text-dim">
+          <label className="flex items-center gap-2 text-[12px] text-dim">
+            Time
+            <input
+              value={time}
+              inputMode="numeric"
+              onChange={e => setTime(e.target.value)}
+              className="h-11 w-20 rounded-2xl bg-raised text-center text-[15px] text-strong tabular-nums"
+            />
+          </label>
+          <span className="flex-1 text-right text-[12px] text-dim">
             Tries{tries <= 1 && <span className="text-accent"> · flash</span>}
           </span>
           <button
@@ -173,6 +198,7 @@ export function ClimbSheet({
           placeholder="the beta, how it felt"
           className="w-full resize-none rounded-2xl bg-raised px-4 py-3 text-[15px] text-strong placeholder:text-dim"
         />
+        {error && <p className="mt-2 text-[14px] text-danger">{error}</p>}
         <button
           type="button"
           onClick={save}

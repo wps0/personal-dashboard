@@ -1,9 +1,10 @@
-import {Minus, Plus, Zap} from 'lucide-react';
+import {Zap} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {ClimbSheet} from './climb_sheet';
 import {settingsOf, type Climb, type Place, type Session} from './model/data';
 import {hhmm, isoDate, shortDate} from './model/dates';
-import {buttons, gradeOf, labelOf, scale, systemOf} from './model/grades';
+import {LogPanel, loggedText} from './log_panel';
+import {buttons, gradeOf, labelOf, systemOf} from './model/grades';
 import {placeById} from './model/places';
 import {
   climbsOf,
@@ -19,10 +20,7 @@ import {
 } from './model/sessions';
 import {href, navigate} from './router';
 import {change, useClimb} from './store';
-import {Header, IN_BLOCK, Segmented, Swatch, UndoBar} from './ui';
-
-/** The tries offered before the grade; the last one opens a counter. */
-const TRIES = ['1', '2', '3', '4', '5', '6'] as const;
+import {Header, Swatch, UndoBar} from './ui';
 
 /** The time now, updated every `ms`. */
 function useNow(ms: number): Date {
@@ -34,18 +32,12 @@ function useNow(ms: number): Date {
   return now;
 }
 
-/**
- * The running session: pick the tries if it wasn't a flash, then tap the
- * grade; one tap logs one climb topped, and the tries go back to Flash.
- */
+/** The running session: its climbs so far, and the panel that logs one. */
 export function SessionView() {
   const data = useClimb(s => s.data);
   const session = runningSession(data);
   const now = useNow(15_000);
-  const [tries, setTries] = useState(1);
   const [editing, setEditing] = useState<string>();
-  // The grades left off the buttons, shown after More.
-  const [more, setMore] = useState(false);
   if (!session)
     return (
       <div className="flex h-full flex-col bg-bg text-[15px]">
@@ -67,25 +59,17 @@ export function SessionView() {
   const settings = settingsOf(data);
   const system = systemOf(settings);
   const grades = buttons(settings);
-  const hidden = scale(system).filter(g => !grades.includes(g));
   const climbs = climbsOf(data, session.id);
-  const counts = new Map<string, number>();
-  for (const c of climbs) {
-    const label = labelOf(c.grade);
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
   const flashed = climbs.filter(c => c.tries <= 1).length;
   const top = hardest(climbs, system);
   const editingClimb = climbs.find(c => c.id === editing);
 
-  const log = (grade: string) => {
+  const log = (grade: string, tries: number) => {
     const at = new Date();
     change(
       d => logClimb(d, session.id, gradeOf(system, grade), tries, at)[0],
-      `${grade} ${tries <= 1 ? 'flash' : `in ${tries} tries`} logged`,
+      loggedText(grade, tries),
     );
-    setTries(1);
-    setMore(false);
   };
   const finish = () => {
     const n = climbs.length;
@@ -152,80 +136,9 @@ export function SessionView() {
           </li>
         )}
       </ul>
-      <section aria-label="Log a climb" className="shrink-0 px-4 pt-3 pb-3">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="text-[13px] font-medium text-dim">Tries</span>
-          <Segmented
-            label="Tries"
-            options={TRIES.map(t => ({
-              value: t,
-              label: t === '1' ? 'Flash' : t === '6' ? '6+' : t,
-            }))}
-            value={String(Math.min(tries, 6)) as (typeof TRIES)[number]}
-            onChange={t => setTries(Number(t))}
-          />
-        </div>
-        {tries >= 6 && (
-          <div className="mb-3 flex items-center justify-end gap-3 text-[14px] text-dim">
-            More tries
-            <button
-              type="button"
-              aria-label="One try fewer"
-              onClick={() => setTries(Math.max(6, tries - 1))}
-              className={`flex h-9 w-9 items-center justify-center rounded-full ${IN_BLOCK}`}
-            >
-              <Minus size={16} />
-            </button>
-            <span className="w-6 text-center text-[17px] font-semibold text-strong tabular-nums">
-              {tries}
-            </span>
-            <button
-              type="button"
-              aria-label="One try more"
-              onClick={() => setTries(tries + 1)}
-              className={`flex h-9 w-9 items-center justify-center rounded-full ${IN_BLOCK}`}
-            >
-              <Plus size={16} />
-            </button>
-          </div>
-        )}
-        <h2 className="mb-2 text-[13px] font-medium text-dim">
-          Topped one? Tap its grade
-        </h2>
-        <div className="grid grid-cols-4 gap-2">
-          {grades.map(g => (
-            <GradeButton key={g} grade={g} count={counts.get(g)} onLog={log} />
-          ))}
-          {hidden.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={more}
-              onClick={() => setMore(!more)}
-              className="flex h-14 items-center justify-center rounded-2xl text-[15px] font-medium text-accent"
-            >
-              {more ? 'Less' : 'More'}
-            </button>
-          )}
-        </div>
-        {more && (
-          <>
-            <h2 className="mt-3 mb-2 text-[13px] font-medium text-dim">
-              Other grades
-            </h2>
-            <div className="grid max-h-48 grid-cols-6 gap-1.5 overflow-y-auto">
-              {hidden.map(g => (
-                <GradeButton
-                  key={g}
-                  grade={g}
-                  count={counts.get(g)}
-                  onLog={log}
-                  small
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
+      <div className="shrink-0 px-4 pt-3 pb-3">
+        <LogPanel settings={settings} climbs={climbs} onLog={log} />
+      </div>
       <UndoBar />
       {editingClimb && (
         <ClimbSheet
@@ -283,35 +196,6 @@ export function ForgottenSession({
         {n ? `Finish at ${hhmm(since)}` : 'Drop this session'}
       </button>
     </div>
-  );
-}
-
-/** A grade to tap when a climb is topped, with how many so far. */
-function GradeButton({
-  grade,
-  count = 0,
-  onLog,
-  small = false,
-}: {
-  grade: string;
-  count?: number;
-  onLog(grade: string): void;
-  /** Among More's other grades. */
-  small?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onLog(grade)}
-      className={`relative flex items-center justify-center bg-raised font-semibold text-strong active:bg-accent/25 ${small ? 'h-11 rounded-xl text-[15px]' : 'h-14 rounded-2xl text-[18px]'}`}
-    >
-      {grade}
-      {count > 0 && (
-        <span className="absolute top-1 right-1 rounded-full bg-accent px-1.5 text-[12px] font-semibold text-on-accent tabular-nums">
-          {count}
-        </span>
-      )}
-    </button>
   );
 }
 
