@@ -107,6 +107,10 @@ export const SUGGEST_DAYS_BACK = 42;
 export const CALENDAR_HOUR_PX = 48;
 /** The same on Home's three days. */
 export const HOME_HOUR_PX = 44;
+/** Dragging this close (px) to the top or bottom of the hours scrolls them. */
+export const DRAG_SCROLL_ZONE_PX = 40;
+/** How fast at the very edge, in pixels per second: about five hours. */
+export const DRAG_SCROLL_PX_PER_S = 240;
 /** Items per day in the all-day row while it's collapsed. */
 export const ALL_DAY_COLLAPSED_ITEMS = 2;
 /** Entries a month view cell shows before "N more". */
