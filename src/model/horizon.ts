@@ -23,6 +23,14 @@ import type {
   Settings,
 } from './types';
 
+/** A task's hours in each of the weeks asked for. */
+export interface TaskWeeks {
+  item: Item;
+  weeks: number[];
+  /** Of them, those in sessions, done or to come. */
+  planned: number[];
+}
+
 /** A project's row in the plan. */
 export interface PlanRow {
   project: Project;
@@ -36,6 +44,8 @@ export interface PlanRow {
   weeks: number[];
   /** Of them, those in sessions, done or to come. */
   planned: number[];
+  /** The tasks they are for. */
+  tasks: TaskWeeks[];
   /** Its open tasks with a due date, soonest first. */
   due: Item[];
   /** Open tasks with no estimate, so not in the hours. */
@@ -143,6 +153,7 @@ export function horizon(
     const start = startOf(project, today);
     const weeks = new Array<number>(n).fill(0);
     const planned = new Array<number>(n).fill(0);
+    const tasks: TaskWeeks[] = [];
     let spent = 0;
     let left = 0;
     let undated = 0;
@@ -152,10 +163,14 @@ export function horizon(
       spent += actualHours(own);
       left += needs.left;
       undated += needs.undated;
-      shown.forEach((w, i) => {
-        weeks[i] += needs.weeks.get(w) ?? 0;
-        planned[i] += needs.planned.get(w) ?? 0;
-      });
+      const task = {
+        item,
+        weeks: shown.map(w => needs.weeks.get(w) ?? 0),
+        planned: shown.map(w => needs.planned.get(w) ?? 0),
+      };
+      if (task.weeks.some(h => h > 0)) tasks.push(task);
+      task.weeks.forEach((h, i) => (weeks[i] += h));
+      task.planned.forEach((h, i) => (planned[i] += h));
     }
     return [
       {
@@ -166,6 +181,7 @@ export function horizon(
         left,
         weeks,
         planned,
+        tasks,
         due,
         unestimated: open.filter(i => i.estimateHours === undefined).length,
         undated,

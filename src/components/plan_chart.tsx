@@ -177,7 +177,6 @@ export function PlanChart({
               ? rows
               : rows.filter(r => !hidden.includes(r.project.areaId))
           }
-          today={today}
         />
       )}
     </div>
