@@ -176,9 +176,6 @@ function PastWeeks({past, average}: {past: PastWeek[]; average: number}) {
           </a>
         ))}
       </div>
-      <p className="mt-1 text-[12px] text-dim">
-        Dates are Mondays; each opens that week in the calendar.
-      </p>
     </div>
   );
 }
