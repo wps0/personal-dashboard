@@ -42,9 +42,14 @@ export const LIST = `${BLOCK} divide-y divide-line/70`;
 /** A value or control inside a block's row. */
 export const IN_BLOCK = 'rounded-lg bg-bg';
 
+const SMALL =
+  'flex h-10 items-center gap-1.5 rounded-full bg-raised px-4 text-[14px]';
+
 /** A small button that isn't the main action: "+ gym", "Export". */
-export const SMALL_BUTTON =
-  'flex h-10 items-center gap-1.5 rounded-full bg-raised px-4 text-[14px] text-fg';
+export const SMALL_BUTTON = `${SMALL} text-fg`;
+
+/** The same for deleting, in red. */
+export const SMALL_DELETE_BUTTON = `${SMALL} text-danger`;
 
 /** A screen's width: one column up to a small laptop, two beyond (lg). */
 export const WIDTH = 'mx-auto w-full max-w-3xl lg:max-w-6xl';

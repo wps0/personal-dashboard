@@ -19,6 +19,7 @@ import {
   LIST,
   Section,
   SMALL_BUTTON,
+  SMALL_DELETE_BUTTON,
   SubScreen,
   Swatch,
 } from './ui';
@@ -68,7 +69,7 @@ export function PlaceView({id}: {id: string}) {
           {!used && (
             <button
               type="button"
-              className={`${SMALL_BUTTON} text-danger`}
+              className={SMALL_DELETE_BUTTON}
               onClick={() => {
                 change(d => deletePlace(d, id), `Deleted ${place.name}`);
                 navigate({name: 'settings'});
