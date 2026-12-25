@@ -4,7 +4,15 @@
  * base beside it. Each app has its own keys, and can have its own database.
  */
 
-import {del, delMany, get, set, setMany, type UseStore} from 'idb-keyval';
+import {
+  createStore,
+  del,
+  delMany,
+  get,
+  promisifyRequest,
+  setMany,
+  type UseStore,
+} from 'idb-keyval';
 
 /** Where this device stands with Drive: the file, and its version and content at the last sync. */
 export interface SyncBase<T> {
@@ -30,6 +38,9 @@ export interface LocalStoreOptions<T> {
   store?: UseStore;
 }
 
+/** The database and store that idb-keyval uses by default. */
+let defaultStore: UseStore | undefined;
+
 export class LocalStore<T> {
   constructor(private readonly options: LocalStoreOptions<T>) {}
 
@@ -45,8 +56,17 @@ export class LocalStore<T> {
   }
 
   async save(data: T): Promise<void> {
-    const {key, write, store} = this.options;
-    await set(key, write(data), store);
+    const {key, write} = this.options;
+    const store =
+      this.options.store ??
+      (defaultStore ??= createStore('keyval-store', 'keyval'));
+    await store('readwrite', s => {
+      s.put(write(data), key);
+      // Committed at once: when the page is closing, nothing after this runs,
+      // and the browser drops a transaction that is still open.
+      s.transaction.commit();
+      return promisifyRequest(s.transaction);
+    });
   }
 
   /** What this device and Drive agreed on at the last sync. */
