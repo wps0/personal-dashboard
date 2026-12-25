@@ -160,7 +160,7 @@ export function Tile({
   const Icon = trend === 'up' ? TrendingUp : TrendingDown;
   const good = trend === better;
   return (
-    <div className="rounded-2xl bg-raised px-4 py-3">
+    <div className="h-full rounded-2xl bg-raised px-4 py-3">
       <div className="text-[12px] text-dim">{label}</div>
       <div className="mt-0.5 text-[24px] font-semibold text-strong">
         {value}

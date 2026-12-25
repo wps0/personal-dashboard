@@ -12,16 +12,23 @@ import {
   formatLength,
   hardest,
   lengthOf,
+  sessionById,
   timeOf,
 } from './model/sessions';
-import {sessionsByMonth, sessionsPerWeek} from './model/stats';
+import {lastSessions, sessionsByMonth, sessionsPerWeek} from './model/stats';
 import {href} from './router';
 import {SessionSheet} from './session_sheet';
 import {useClimb} from './store';
-import {Empty, LIST, Section, TabScreen} from './ui';
+import {SessionDetails} from './summary_view';
+import {Empty, LIST, Section, TabScreen, useWide} from './ui';
 
-export function HistoryView() {
+/**
+ * Every session by month. With room for it, the one with `id` (else the
+ * latest) is open beside the list.
+ */
+export function HistoryView({id}: {id?: string}) {
   const data = useClimb(s => s.data);
+  const wide = useWide();
   const months = sessionsByMonth(data);
   const [adding, setAdding] = useState(false);
   if (!months.length)
@@ -47,8 +54,15 @@ export function HistoryView() {
   const average = weeks.reduce((n, w) => n + w.count, 0) / weeks.length;
   const year = today().slice(0, 4);
   const system = systemOf(settingsOf(data));
+  const open = wide
+    ? ((id ? sessionById(data, id) : undefined) ?? lastSessions(data, 1)[0])
+    : undefined;
   return (
-    <TabScreen tab="history" title="History">
+    <TabScreen
+      tab="history"
+      title="History"
+      detail={open?.end && <SessionDetails key={open.id} session={open} />}
+    >
       <div className="px-4 pt-3">
         <div className="flex items-baseline">
           <span className="text-[22px] font-semibold text-strong tabular-nums">
@@ -96,9 +110,9 @@ export function HistoryView() {
           title={`${monthName(Number(month.slice(5)) - 1)}${month.startsWith(year) ? '' : ` ${month.slice(0, 4)}`}`}
           more={<MonthTotals sessions={sessions} system={system} />}
         >
-          <ul className={LIST}>
+          <ul className={`overflow-hidden ${LIST}`}>
             {sessions.map(s => (
-              <SessionRow key={s.id} session={s} />
+              <SessionRow key={s.id} session={s} current={s === open} />
             ))}
           </ul>
         </Section>
@@ -109,12 +123,20 @@ export function HistoryView() {
 }
 
 /** A session in a list: its day, gym, length, climbs and hardest grade. */
-export function SessionRow({session}: {session: Session}) {
+export function SessionRow({
+  session,
+  current = false,
+}: {
+  session: Session;
+  /** Open beside the list. */
+  current?: boolean;
+}) {
   const data = useClimb(s => s.data);
   const place = placeById(data, session.placeId);
   const climbs = climbsOf(data, session.id);
   const flashed = climbs.filter(c => c.tries <= 1).length;
-  const top = hardest(climbs, systemOf(settingsOf(data)));
+  const system = systemOf(settingsOf(data));
+  const top = hardest(climbs, system);
   const running = session.end === undefined;
   const [day, date] = shortDate(dayOf(session)).split(' ');
   return (
@@ -123,7 +145,8 @@ export function SessionRow({session}: {session: Session}) {
         href={href(
           running ? {name: 'session'} : {name: 'summary', id: session.id},
         )}
-        className="flex min-h-16 items-center gap-3 px-4 py-2"
+        aria-current={current || undefined}
+        className={`flex min-h-16 items-center gap-3 px-4 py-2 ${current ? 'bg-accent/15' : ''}`}
       >
         <div className="w-10 text-center leading-tight">
           <div className="text-[12px] text-dim">{day}</div>
@@ -148,7 +171,7 @@ export function SessionRow({session}: {session: Session}) {
           </div>
         </div>
         {top && (
-          <span className="text-right leading-tight">
+          <span className="w-14 shrink-0 text-right leading-tight">
             <span className="block text-[11px] text-dim">hardest</span>
             <span className="font-semibold text-strong">{top}</span>
           </span>

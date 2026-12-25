@@ -268,6 +268,13 @@ The prototype keeps the other two for comparison (`?look=panes`,
 | Finish and see how it went | 1 |
 | Change the period on Progress | 2–3 |
 
+**On a computer** (from 1024px) the same screens use two columns: Today's
+start and month beside the last sessions; Progress's figures in one row and
+its charts two by two; History's list beside the session that's open, each
+scrolling on its own; the logging panel beside the climbs; Settings in two
+columns. Forms are dialogs in the middle (from 768px), and the tabs sit in
+the top bar.
+
 ## Grades
 
 - **Gyms and boards:** Font by default, V if chosen in Settings. The

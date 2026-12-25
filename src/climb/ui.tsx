@@ -14,7 +14,7 @@ import {
   Settings,
 } from 'lucide-react';
 import {Undo2, X} from 'lucide-react';
-import {useEffect, useRef, type ReactNode} from 'react';
+import {useEffect, useRef, useSyncExternalStore, type ReactNode} from 'react';
 import {CLIMB_UNDO_BAR_MS} from '../config';
 import {href, type Route} from './router';
 import {dismissBar, setNotice, undo, useClimb} from './store';
@@ -39,6 +39,23 @@ export const IN_BLOCK = 'rounded-lg bg-bg';
 /** A small button that isn't the main action: "+ gym", "Export". */
 export const SMALL_BUTTON =
   'flex h-10 items-center gap-1.5 rounded-full bg-raised px-4 text-[14px] text-fg';
+
+/** A screen's width: one column up to a small laptop, two beyond (lg). */
+export const WIDTH = 'mx-auto w-full max-w-3xl lg:max-w-6xl';
+
+const WIDE = '(min-width: 1024px)';
+
+/** Whether there's room for two columns: Tailwind's lg. */
+export function useWide(): boolean {
+  return useSyncExternalStore(
+    onChange => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener('change', onChange);
+      return () => m.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+  );
+}
 
 /** The link back to the dashboard, at the top of every screen. */
 export function DashboardLink() {
@@ -67,7 +84,9 @@ export function Header({
   tab?: Tab | null;
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 bg-bg px-2">
+    <header
+      className={`flex h-14 shrink-0 items-center gap-2 bg-bg px-2 ${WIDTH}`}
+    >
       {back ? (
         <a href={href(back)} aria-label="Back" className="icon-btn h-11 w-11">
           <ChevronLeft size={22} />
@@ -212,18 +231,30 @@ export function UndoBar() {
 export function TabScreen({
   tab,
   title,
+  detail,
   children,
 }: {
   tab: Tab;
   title: string;
+  /** On a computer, a pane beside the screen, scrolling on its own. */
+  detail?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="relative flex h-full flex-col bg-bg text-[15px]">
       <Header title={title} tab={tab} />
-      <main className="min-h-0 flex-1 overflow-y-auto pb-6">
-        <div className="mx-auto w-full max-w-3xl">{children}</div>
-      </main>
+      {detail ? (
+        <main className={`flex min-h-0 flex-1 ${WIDTH}`}>
+          <div className="w-[26rem] shrink-0 overflow-y-auto pb-6">
+            {children}
+          </div>
+          <div className="min-w-0 flex-1 overflow-y-auto pb-6">{detail}</div>
+        </main>
+      ) : (
+        <main className="min-h-0 flex-1 overflow-y-auto pb-6">
+          <div className={WIDTH}>{children}</div>
+        </main>
+      )}
       <UndoBar />
       <Tabs active={tab} />
     </div>
@@ -234,17 +265,28 @@ export function TabScreen({
 export function SubScreen({
   title,
   back,
+  wide = false,
   children,
 }: {
   title: ReactNode;
   back: Route;
+  /** Lays its sections out in two columns on a computer. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="relative flex h-full flex-col bg-bg text-[15px]">
       <Header title={title} back={back} right={<span />} tab={null} />
       <main className="min-h-0 flex-1 overflow-y-auto pb-6">
-        <div className="mx-auto w-full max-w-3xl">{children}</div>
+        <div
+          className={
+            wide
+              ? `${WIDTH} lg:columns-2 lg:gap-0 lg:[&>section]:break-inside-avoid`
+              : 'mx-auto w-full max-w-3xl'
+          }
+        >
+          {children}
+        </div>
       </main>
       <UndoBar />
     </div>

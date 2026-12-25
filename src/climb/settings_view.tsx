@@ -40,7 +40,7 @@ const SYSTEMS: {value: 'font' | 'v'; label: string}[] = [
 export function SettingsView() {
   const [theme, setTheme] = useTheme();
   return (
-    <SubScreen title="Settings" back={{name: 'today'}}>
+    <SubScreen title="Settings" back={{name: 'today'}} wide>
       <GradesSettings />
       <PlacesSettings />
       <ArchivedPlaces />

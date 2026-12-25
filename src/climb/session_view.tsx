@@ -20,7 +20,7 @@ import {
 } from './model/sessions';
 import {href, navigate} from './router';
 import {change, useClimb} from './store';
-import {Header, Swatch, UndoBar} from './ui';
+import {Header, Swatch, UndoBar, WIDTH} from './ui';
 
 /** The time now, updated every `ms`. */
 function useNow(ms: number): Date {
@@ -83,7 +83,7 @@ export function SessionView() {
   };
 
   return (
-    <div className="relative mx-auto flex h-full w-full max-w-3xl flex-col bg-bg text-[15px]">
+    <div className={`relative flex h-full flex-col bg-bg text-[15px] ${WIDTH}`}>
       <Header
         back={{name: 'today'}}
         title={
@@ -120,24 +120,26 @@ export function SessionView() {
         </span>
         {top && <span className="ml-auto">hardest {top}</span>}
       </div>
-      <ul className="min-h-0 flex-1 divide-y divide-line/70 overflow-y-auto">
-        {climbs.map(c => (
-          <ClimbRow
-            key={c.id}
-            climb={c}
-            place={place}
-            onOpen={() => setEditing(c.id)}
-          />
-        ))}
-        {!climbs.length && (
-          <li className="px-4 py-6 text-center text-[14px] text-dim">
-            Topped one? If it wasn&apos;t a flash, pick the tries first. Then
-            tap its grade.
-          </li>
-        )}
-      </ul>
-      <div className="shrink-0 px-4 pt-3 pb-3">
-        <LogPanel settings={settings} climbs={climbs} onLog={log} />
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row-reverse">
+        <ul className="min-h-0 flex-1 divide-y divide-line/70 overflow-y-auto">
+          {climbs.map(c => (
+            <ClimbRow
+              key={c.id}
+              climb={c}
+              place={place}
+              onOpen={() => setEditing(c.id)}
+            />
+          ))}
+          {!climbs.length && (
+            <li className="px-4 py-6 text-center text-[14px] text-dim">
+              Topped one? If it wasn&apos;t a flash, pick the tries first. Then
+              tap its grade.
+            </li>
+          )}
+        </ul>
+        <div className="shrink-0 px-4 pt-3 pb-3 lg:w-1/2 lg:overflow-y-auto">
+          <LogPanel settings={settings} climbs={climbs} onLog={log} />
+        </div>
       </div>
       <UndoBar />
       {editingClimb && (

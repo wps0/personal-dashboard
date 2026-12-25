@@ -1,6 +1,6 @@
 import {ChevronDown, Settings, Timer} from 'lucide-react';
 import {useState} from 'react';
-import {CLIMB_TODAY_SESSIONS} from '../config';
+import {CLIMB_TODAY_SESSIONS, CLIMB_TODAY_SESSIONS_WIDE} from '../config';
 import {Tile, trendOf} from './charts';
 import {SessionRow} from './history_view';
 import {ForgottenSession} from './session_view';
@@ -18,7 +18,7 @@ import {lastSessions, monthStats} from './model/stats';
 import {placeById} from './model/places';
 import {href, navigate} from './router';
 import {change, useClimb} from './store';
-import {BLOCK, Empty, LIST, Section, TabScreen} from './ui';
+import {BLOCK, Empty, LIST, Section, TabScreen, useWide} from './ui';
 
 export function TodayView() {
   const data = useClimb(s => s.data);
@@ -107,9 +107,13 @@ export function TodayView() {
   }
   return (
     <TabScreen tab="today" title="Climb">
-      <div className="px-4 pt-4">{top}</div>
-      <MonthSoFar data={data} />
-      <LastSessions data={data} />
+      <div className="lg:grid lg:grid-cols-2">
+        <div>
+          <div className="px-4 pt-4">{top}</div>
+          <MonthSoFar data={data} />
+        </div>
+        <LastSessions data={data} />
+      </div>
     </TabScreen>
   );
 }
@@ -171,7 +175,11 @@ function MonthSoFar({data}: {data: ClimbData}) {
 }
 
 function LastSessions({data}: {data: ClimbData}) {
-  const sessions = lastSessions(data, CLIMB_TODAY_SESSIONS);
+  const wide = useWide();
+  const sessions = lastSessions(
+    data,
+    wide ? CLIMB_TODAY_SESSIONS_WIDE : CLIMB_TODAY_SESSIONS,
+  );
   if (!sessions.length) return null;
   return (
     <Section
