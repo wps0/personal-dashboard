@@ -461,52 +461,55 @@ const AllocationContent = memo(function AllocationContent(props: {
         onChange={() => toggleSession(alloc.id)}
         className="accent-ok"
       />
-      <button
-        className="min-w-0 flex-1 text-left leading-tight"
-        onClick={() => openItem(item.id)}
-        title="Open task details"
-      >
-        <div
-          className={`truncate transition-colors duration-200 ${alloc.done ? 'text-dim' : ''}`}
-        >
-          {itemDone && <span className="text-ok">✓ </span>}
-          {alloc.start && (
-            <span className="tabular-nums text-[11px] text-dim">
-              {alloc.start}{' '}
-            </span>
-          )}
-          <span className={`strike ${alloc.done ? 'is-struck' : ''}`}>
-            {item.title}
-          </span>
-        </div>
-        <div className="truncate text-[10px] text-dim">
-          {showDate && (
-            <span className="tabular-nums text-danger">
-              {dayName(alloc.date)} {shortDate(alloc.date)} ·{' '}
-            </span>
-          )}
-          {projectName}
-        </div>
-      </button>
-      <div className="flex shrink-0 items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-        {!itemDone && (
-          <button
-            className="btn-ghost px-1 text-[11px]"
-            title="Mark the whole task complete"
-            onPointerDown={stop}
-            onClick={() => completeItem(item)}
-          >
-            complete
-          </button>
-        )}
+      <div className="relative flex min-w-0 flex-1 items-center">
         <button
-          className="btn-ghost px-1 hover:text-danger"
-          title="Remove from plan"
-          onPointerDown={stop}
-          onClick={() => removeSession(alloc.id)}
+          className="min-w-0 flex-1 text-left leading-tight"
+          onClick={() => openItem(item.id)}
+          title="Open task details"
         >
-          ×
+          <div
+            className={`line-clamp-2 transition-colors duration-200 ${alloc.done ? 'text-dim' : ''}`}
+          >
+            {itemDone && <span className="text-ok">✓ </span>}
+            {alloc.start && (
+              <span className="tabular-nums text-[11px] text-dim">
+                {alloc.start}{' '}
+              </span>
+            )}
+            <span className={`strike ${alloc.done ? 'is-struck' : ''}`}>
+              {item.title}
+            </span>
+          </div>
+          <div className="truncate text-[10px] text-dim">
+            {showDate && (
+              <span className="tabular-nums text-danger">
+                {dayName(alloc.date)} {shortDate(alloc.date)} ·{' '}
+              </span>
+            )}
+            {projectName}
+          </div>
         </button>
+        {/* On hover, over the end of the title, which has the whole width. */}
+        <div className="absolute inset-y-0 right-0 flex shrink-0 items-center rounded bg-raised pl-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
+          {!itemDone && (
+            <button
+              className="btn-ghost px-1 text-[11px]"
+              title="Mark the whole task complete"
+              onPointerDown={stop}
+              onClick={() => completeItem(item)}
+            >
+              complete
+            </button>
+          )}
+          <button
+            className="btn-ghost px-1 hover:text-danger"
+            title="Remove from plan"
+            onPointerDown={stop}
+            onClick={() => removeSession(alloc.id)}
+          >
+            ×
+          </button>
+        </div>
       </div>
       {alloc.done ? (
         <HoursInput
@@ -584,7 +587,7 @@ const BacklogContents = memo(function BacklogContents({
     <>
       <header className="flex items-center gap-1 border-b border-line px-1.5 py-1">
         <Tab active={tab === 'backlog'} onClick={() => setTab('backlog')}>
-          backlog <span className="text-dim/70">{backlog.length}</span>
+          Backlog <span className="text-dim/70">{backlog.length}</span>
         </Tab>
         <Tab active={tab === 'notes'} onClick={() => setTab('notes')}>
           {monthName(month)}
@@ -616,7 +619,7 @@ const BacklogContents = memo(function BacklogContents({
           {missed.length > 0 && (
             <div className="mb-2 rounded border border-danger/30 bg-danger/5 p-1">
               <div className="label mb-1 px-1 !text-danger">
-                missed · drag to a day to reschedule
+                Missed: drag to a day to reschedule
               </div>
               <ul className="space-y-px">
                 {missed.slice(0, missedRows).map(a => (
@@ -708,7 +711,7 @@ function Tab({
   return (
     <button
       onClick={onClick}
-      className={`label rounded px-1.5 py-0.5 transition-colors duration-150 ${active ? 'bg-raised !text-fg' : 'hover:!text-fg'}`}
+      className={`rounded px-2 py-0.5 text-[13px] transition-colors duration-150 ${active ? 'bg-raised font-medium text-strong' : 'text-dim hover:text-fg'}`}
     >
       {children}
     </button>

@@ -39,7 +39,7 @@ export function WorkCard() {
       className="shrink-0 rounded border border-line bg-panel"
     >
       <header className="flex items-center border-b border-line px-2 py-1">
-        <span className="label">work</span>
+        <span className="label">Work</span>
         <a
           href={href({name: 'work'})}
           className="btn-ghost ml-auto text-[11px]"

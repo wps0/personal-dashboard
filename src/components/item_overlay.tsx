@@ -137,7 +137,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
       </header>
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-line p-3 sm:grid-cols-[1.3fr_1.3fr_0.8fr_1fr]">
-        <Field label="due">
+        <Field label="Due">
           <DateField
             optional
             value={item.dueDate}
@@ -155,7 +155,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
           )}
         </Field>
         {(item.kind === ItemKind.CLASS || item.heldOn) && (
-          <Field label="held on">
+          <Field label="Held on">
             <DateField
               optional
               value={item.heldOn}
@@ -166,7 +166,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             />
           </Field>
         )}
-        <Field label="estimate">
+        <Field label="Estimate">
           <span className="flex items-center gap-1">
             <HoursInput
               optional
@@ -176,7 +176,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
             />
           </span>
         </Field>
-        <Field label="hours">
+        <Field label="Hours">
           {/* Parts of the estimate: they add up to it. */}
           <span className="tabular-nums">
             {fmtDuration(hours.spent)} spent · {fmtDuration(hours.planned)}{' '}
@@ -199,7 +199,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
 
       <section className="border-b border-line p-3">
         <div className="mb-1 flex items-center">
-          <span className="label">sessions</span>
+          <span className="label">Sessions</span>
         </div>
         {allocs.length === 0 ? (
           <p className="text-[12px] text-dim">
@@ -209,12 +209,12 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="label text-left [&>th]:px-1 [&>th]:font-normal">
+              <tr className="text-left text-[12px] text-dim [&>th]:px-1 [&>th]:font-normal">
                 <th className="w-6" />
-                <th>date</th>
+                <th>Date</th>
                 {/* Start – end, or a length while it has no start time. */}
-                <th>time</th>
-                <th className="text-right max-sm:hidden">actual</th>
+                <th>Time</th>
+                <th className="text-right max-sm:hidden">Actual</th>
                 <th className="w-6" />
               </tr>
             </thead>
@@ -255,7 +255,7 @@ function ItemDetails({item, onClose}: {item: Item; onClose(): void}) {
 
       <section className="p-3">
         <div className="mb-1 flex items-center">
-          <span className="label">notes</span>
+          <span className="label">Notes</span>
           {item.notes && (
             <button
               className="btn-ghost ml-auto text-[11px]"
@@ -433,7 +433,7 @@ function SessionRow({alloc, today}: {alloc: Allocation; today: string}) {
 function Field({label, children}: {label: string; children: ReactNode}) {
   return (
     <label className="flex flex-col gap-0.5">
-      <span className="label">{label}</span>
+      <span className="text-[12px] text-dim">{label}</span>
       {children}
     </label>
   );

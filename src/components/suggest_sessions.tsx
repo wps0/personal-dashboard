@@ -207,7 +207,7 @@ function Panel({children}: {children: ReactNode}) {
       aria-label="Suggested sessions"
       className="mt-2 rounded-md border border-line p-2"
     >
-      <div className="label mb-1">suggested sessions</div>
+      <div className="label mb-1">Suggested sessions</div>
       {children}
     </div>
   );

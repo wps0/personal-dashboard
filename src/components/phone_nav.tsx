@@ -161,7 +161,7 @@ function PageDrawer({route, onClose}: {route: Route; onClose(): void}) {
             );
           })}
         </div>
-        <div className="mx-4 border-t border-line pt-3 text-[11px] font-medium tracking-wide text-dim uppercase">
+        <div className="mx-4 border-t border-line pt-3 text-[12px] text-dim">
           Other apps
         </div>
         <div className="p-2">

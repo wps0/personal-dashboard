@@ -467,7 +467,7 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
           return (
             <div key={d} className="flex flex-col items-center pt-1.5 pb-1">
               <span
-                className={`text-[11px] font-medium uppercase ${isToday ? 'text-accent' : 'text-dim'}`}
+                className={`text-[12px] font-medium ${isToday ? 'text-accent' : 'text-dim'}`}
               >
                 {dayName(d)}
               </span>

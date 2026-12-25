@@ -129,8 +129,9 @@
   .btn-ghost {
     @apply rounded px-1.5 py-0.5 text-dim hover:bg-raised hover:text-fg;
   }
+  /* The heading of a card or a section. */
   .label {
-    @apply text-[11px] font-medium tracking-wide text-dim uppercase;
+    @apply text-[12px] font-semibold text-fg;
   }
   .icon-btn {
     @apply inline-flex h-7 w-7 items-center justify-center rounded-full text-dim hover:bg-raised hover:text-fg;

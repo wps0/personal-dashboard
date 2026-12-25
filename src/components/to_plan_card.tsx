@@ -118,7 +118,7 @@ export function ToPlanCard() {
       className="flex max-h-80 flex-col rounded border border-line bg-panel lg:max-h-[25%] lg:min-h-24"
     >
       <header className="flex items-center border-b border-line px-2 py-1">
-        <span className="label">to plan</span>
+        <span className="label">To plan</span>
         <span className="ml-1.5 text-[11px] tabular-nums text-dim">
           {backlog.length}
         </span>

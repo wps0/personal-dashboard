@@ -187,7 +187,7 @@ function MonthBody({
         {weekdayNames(weekStart).map(d => (
           <div
             key={d}
-            className="py-1 text-center text-[11px] font-medium text-dim uppercase"
+            className="py-1 text-center text-[12px] font-medium text-dim"
           >
             {d}
           </div>
