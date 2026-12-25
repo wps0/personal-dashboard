@@ -725,12 +725,19 @@ count in the day's, week's and month's totals like a time slot of that length, b
 The coming months: what each week needs against what you usually do, and when
 each project is due.
 
-- **Rows.** A row per project with something left to do, by area. The bar's
-  height is the hours a week it needs, on one scale for all rows; under it are
-  its open tasks with a due date (exams as diamonds), which open the task.
-  Beside the name: the hours left, the weeks it is behind an even pace from
-  its start to its end, and the tasks with no estimate.
-- **Dates.** Drag either end of a bar to move the project's start (from Monday
+- **Rows.** A row per project with something left to do, by area. Each week is
+  a block as high as the hours the project needs in it, on one scale for all
+  rows, with the hours on it; those already in sessions are stronger. Under them are its open tasks with a due date
+  (exams as diamonds), which open the task. Beside the name: the hours left,
+  the weeks it is behind an even pace from its start to its end, and the tasks
+  with no estimate.
+- **Weeks.** The top names each week's Monday, with this one marked; every
+  other month is shaded. A key says what the marks mean.
+- **Hover.** The week is marked all the way down, and a card says what its
+  number is: for a project, its share of the hours left, how much of it is in
+  sessions already and what's due; on the strip, the week's hours by project
+  and what's due. Nothing is only in the card.
+- **Dates.** Drag either end of a row's line to move the project's start (from Monday
   to Monday) or its due date (by days); the weeks and the headline follow as
   you drag, and Undo puts it back. The arrow keys do the same (Shift: the due
   date by a week). A project has no hours before its `startDate`; without one
@@ -745,9 +752,9 @@ each project is due.
 - **Capacity** is the hours a week you usually spend: the average of the last
   8 full weeks, or since your first session. Not the free time of 3.2, which
   is every hour not reserved. With nothing checked off yet there is none.
-- **The load strip**, pinned on top: each week's hours by area, the capacity
-  as a line, what's over it hatched. Weeks over capacity are tinted down
-  through the rows. The headline says it in words.
+- **The load strip**, pinned on top: each week's hours by area and their sum,
+  the capacity as a line, what's over it hatched. The headline says it in
+  words.
 - **Areas** can be left out of the hours, and of the capacity (kept on this
   device); their rows are dimmed.
 - **A week** (`#/plan/<monday>`) opens in a panel: what's due, the hours by

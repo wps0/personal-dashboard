@@ -4,9 +4,9 @@
  * scale of time.
  */
 
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {memo, useEffect, useRef, useState, type PointerEvent} from 'react';
 import {setProjectDates} from '../actions';
-import {PLAN_HOUR_PX, PLAN_NAME_LINES} from '../config';
+import {PLAN_HOUR_PX, PLAN_NAME_LINES, PLAN_NUMBER_MIN_PX} from '../config';
 import {
   MONDAY,
   addDays,
@@ -21,17 +21,18 @@ import {href, navigate} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 import {DateField} from './date_field';
-import {AreaToggles, OVER_FILL, quiet, wholeHours} from './plan_parts';
+import {PlanCard, type PlanHover} from './plan_card';
+import {AreaToggles, OVER_FILL, faint, quiet, wholeHours} from './plan_parts';
 
 /** The projects' column; LEFT_WIDTH is its w-52 in pixels. */
 const LEFT = 'w-52 shrink-0 pr-4';
 const LEFT_WIDTH = 208;
 /** A task name's line (leading-[15px]). */
 const NAME_LINE = 15;
-/** Room above the tallest week, for its number. */
-const LOAD_HEADROOM = 1.25;
-/** Beyond this many weeks, a week is too narrow for its number. */
-const NUMBERED_WEEKS = 40;
+/** Room above the tallest week, for the capacity's name. */
+const LOAD_HEADROOM = 1.05;
+/** Weeks side by side don't touch. */
+const WEEK_GAP = 'inset-x-[1.5px]';
 
 /** A project's dates while it's dragged. */
 export interface MovedProject {
@@ -42,6 +43,11 @@ export interface MovedProject {
 
 /** Where a date falls across the chart, 0–100. */
 type Position = (date: ISODate) => number;
+
+/** Positions over `n` weeks from `from`. */
+function positions(from: ISODate, n: number): Position {
+  return d => (daysBetween(from, d) / (n * 7)) * 100;
+}
 
 export function PlanChart({
   rows,
@@ -69,63 +75,73 @@ export function PlanChart({
     seen.observe(frame.current!);
     return () => seen.disconnect();
   }, []);
+  const [hover, setHover] = useState<PlanHover | null>(null);
   const from = weeks[0].start;
-  const pos: Position = d => (daysBetween(from, d) / (weeks.length * 7)) * 100;
-  const months = weeks
-    .flatMap(w => Array.from({length: 7}, (_, i) => addDays(w.start, i)))
-    .filter((d, i) => i === 0 || d.endsWith('-01'));
-  const weekWidth = 100 / weeks.length;
-  const grid = (
-    <div aria-hidden className="pointer-events-none absolute inset-0">
-      {weeks.map((w, i) => (
-        <span
-          key={w.start}
-          className={`absolute inset-y-0 ${w.start === open ? 'bg-raised' : w.over ? 'bg-danger/8' : 'hidden'}`}
-          style={{left: `${i * weekWidth}%`, width: `${weekWidth}%`}}
-        />
-      ))}
-      {months.slice(1).map(d => (
-        <span
-          key={d}
-          className="absolute inset-y-0 border-l border-line"
-          style={{left: `${pos(d)}%`}}
-        />
-      ))}
-      {today >= from && (
-        <span
-          className="absolute inset-y-0 border-l border-fg/70"
-          style={{left: `${pos(today)}%`}}
-        />
-      )}
-    </div>
-  );
+  const weekWidth = width / weeks.length;
+  const numbered = weekWidth >= PLAN_NUMBER_MIN_PX;
+
+  /** The week under the pointer; over a task's name, the week it's due. */
+  const onPointer = (e: PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const on = target.closest<HTMLElement>('[data-week-chart]');
+    if (!on || e.buttons || target.closest('[data-edge]')) {
+      setHover(null);
+      return;
+    }
+    const box = on.getBoundingClientRect();
+    const due = target.closest<HTMLElement>('[data-due]')?.dataset.due;
+    const index = due
+      ? Math.floor(daysBetween(from, due) / 7)
+      : Math.floor((e.clientX - box.left) / weekWidth);
+    if (index < 0 || index >= weeks.length) return;
+    const row = on.dataset.weekChart || undefined;
+    if (hover?.index === index && hover.row === row) return;
+    const {top, bottom} = box;
+    setHover({index, row, left: box.left + index * weekWidth, top, bottom});
+  };
+
   return (
-    <div ref={frame}>
-      <div className="sticky top-0 z-20 -mx-6 border-b border-line bg-bg px-6 pt-3 pb-3">
+    <div
+      ref={frame}
+      className="relative"
+      onPointerMove={onPointer}
+      onPointerDown={onPointer}
+      onPointerLeave={() => setHover(null)}
+      onWheel={() => setHover(null)}
+    >
+      <div className="absolute inset-y-0 right-0" style={{left: LEFT_WIDTH}}>
+        <Backdrop weeks={weeks} open={open} hover={hover?.index} />
+      </div>
+      <div className="sticky top-0 z-20 -mx-6 border-b border-line bg-bg px-6 pt-3">
         <div className="flex">
-          <div className={LEFT} />
-          <div className="relative h-5 flex-1 text-[12px]">
-            {months.map((d, i) => {
-              const next = months[i + 1];
-              // No room for the name of a month that only just shows.
-              if (next && pos(next) - pos(d) < 3) return null;
-              return (
-                <span
-                  key={d}
-                  className="absolute pl-1.5 font-medium text-fg"
-                  style={{left: `${pos(d)}%`}}
-                >
-                  {monthName(d.slice(0, 7)).slice(0, 3)}
-                </span>
-              );
-            })}
+          <div className={`${LEFT} flex flex-col text-[12px] text-dim`}>
+            <span className="mt-auto text-right leading-[18px]">Week of</span>
+            <AreaToggles className="h-15 content-end gap-x-3 gap-y-0.5" />
+            <span className="text-right leading-[18px]">Hours needed</span>
           </div>
-        </div>
-        <div className="flex">
-          <AreaToggles className={`${LEFT} content-end gap-x-3 gap-y-0.5`} />
-          <Load weeks={weeks} open={open}>
-            {grid}
-          </Load>
+          <div
+            className="relative flex-1"
+            data-week-chart=""
+            onFocus={e => {
+              const box = e.currentTarget.getBoundingClientRect();
+              const index = weeks.findIndex(
+                w => w.start === (e.target as HTMLElement).dataset.week,
+              );
+              if (index < 0 || !e.target.matches(':focus-visible')) return;
+              const {top, bottom} = box;
+              setHover({
+                index,
+                left: box.left + index * weekWidth,
+                top,
+                bottom,
+              });
+            }}
+            onBlur={() => setHover(null)}
+          >
+            <Backdrop weeks={weeks} open={open} hover={hover?.index} />
+            <Dates weeks={weeks} today={today} numbered={numbered} />
+            <Load weeks={weeks} open={open} numbered={numbered} />
+          </div>
         </div>
       </div>
       {areas.map(a => (
@@ -142,15 +158,86 @@ export function PlanChart({
                 row={r}
                 color={a.color}
                 today={today}
-                pos={pos}
                 from={from}
                 width={width}
                 onMoving={onMoving}
-              >
-                {grid}
-              </ProjectRow>
+              />
             ))}
         </section>
+      ))}
+      {hover && (
+        <PlanCard
+          at={hover}
+          week={weeks[hover.index]}
+          rows={
+            hover.row
+              ? rows
+              : rows.filter(r => !hidden.includes(r.project.areaId))
+          }
+          today={today}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Behind the weeks: every other month shaded, and the week that's hovered or open. */
+function Backdrop({
+  weeks,
+  open,
+  hover,
+}: {
+  weeks: PlanWeek[];
+  open?: ISODate;
+  hover?: number;
+}) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 flex">
+      {weeks.map((w, i) => (
+        <span
+          key={w.start}
+          className={`flex-1 ${w.start === open ? 'bg-accent/20' : i === hover ? 'bg-fg/12' : Number(w.start.slice(5, 7)) % 2 ? 'bg-fg/4' : ''}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The months, and each week's Monday. */
+function Dates({
+  weeks,
+  today,
+  numbered,
+}: {
+  weeks: PlanWeek[];
+  today: ISODate;
+  numbered: boolean;
+}) {
+  const month = (i: number) => weeks[i]?.start.slice(0, 7);
+  const thisWeek = startOfWeek(today, MONDAY);
+  return (
+    <div aria-hidden className="relative flex text-[12px] leading-[18px]">
+      {weeks.map((w, i) => (
+        <span key={w.start} className="w-0 flex-1 text-center tabular-nums">
+          <span className="block h-[18px] text-left font-medium whitespace-nowrap text-strong">
+            {month(i) !== month(i - 1) && (
+              <span className="pl-1">{monthName(month(i)).slice(0, 3)}</span>
+            )}
+          </span>
+          <span className="block h-[18px]">
+            {numbered && (
+              <span
+                className={
+                  w.start === thisWeek
+                    ? 'rounded-full bg-accent px-[clamp(1px,0.4em,6px)] font-medium text-on-accent'
+                    : 'text-dim'
+                }
+              >
+                {Number(w.start.slice(8))}
+              </span>
+            )}
+          </span>
+        </span>
       ))}
     </div>
   );
@@ -160,11 +247,11 @@ export function PlanChart({
 function Load({
   weeks,
   open,
-  children,
+  numbered,
 }: {
   weeks: PlanWeek[];
   open?: ISODate;
-  children: ReactNode;
+  numbered: boolean;
 }) {
   const max =
     Math.max(1, ...weeks.map(w => Math.max(w.need, w.capacity ?? 0))) *
@@ -178,24 +265,24 @@ function Load({
     })
     .join(' ');
   return (
-    <div className="relative h-20 flex-1 border-b border-strong/80">
-      {children}
-      <div className="absolute inset-0 flex">
-        {weeks.map(w => (
-          <button
-            key={w.start}
-            className="group relative h-full flex-1"
-            aria-pressed={w.start === open}
-            title={`Week of ${shortDate(w.start)}: ${wholeHours(w.need)}${w.capacity === undefined ? '' : ` of ${wholeHours(w.capacity)}`}`}
-            onClick={() =>
-              navigate({
-                name: 'plan',
-                week: w.start === open ? undefined : w.start,
-              })
-            }
-          >
+    <div className="relative flex">
+      {weeks.map(w => (
+        <button
+          key={w.start}
+          data-week={w.start}
+          className="w-0 flex-1"
+          aria-pressed={w.start === open}
+          aria-label={`Week of ${shortDate(w.start)}: ${wholeHours(w.need)}${w.capacity === undefined ? '' : ` of ${wholeHours(w.capacity)}`}`}
+          onClick={() =>
+            navigate({
+              name: 'plan',
+              week: w.start === open ? undefined : w.start,
+            })
+          }
+        >
+          <span className="relative block h-15 border-b border-dim">
             <span
-              className="absolute inset-x-px bottom-0 flex flex-col-reverse overflow-hidden group-hover:brightness-125"
+              className={`absolute bottom-0 flex flex-col-reverse overflow-hidden rounded-t-[3px] ${WEEK_GAP}`}
               style={{height: `${pct(w.need)}%`}}
             >
               {w.byArea.map(
@@ -213,7 +300,7 @@ function Load({
             </span>
             {w.over > 0 && (
               <span
-                className="absolute inset-x-px"
+                className={`absolute rounded-t-[3px] ${WEEK_GAP}`}
                 style={{
                   bottom: `${pct(w.need - w.over)}%`,
                   height: `${pct(w.over)}%`,
@@ -221,23 +308,20 @@ function Load({
                 }}
               />
             )}
-            {w.over > 0 && weeks.length <= NUMBERED_WEEKS && (
-              <span
-                className="absolute inset-x-0 text-center text-[11px] font-semibold text-strong tabular-nums"
-                style={{bottom: `calc(${pct(w.need)}% + 1px)`}}
-              >
-                {Math.round(w.need)}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+          </span>
+          <span
+            className={`block h-[18px] text-[12px] leading-[18px] tabular-nums ${w.over ? 'font-semibold text-strong' : 'text-dim'}`}
+          >
+            {numbered && w.need >= 0.5 && Math.round(w.need)}
+          </span>
+        </button>
+      ))}
       {last !== undefined && (
-        <>
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-15">
           <svg
             viewBox={`0 0 ${weeks.length} 100`}
             preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full"
+            className="absolute inset-0 h-full w-full"
             aria-hidden
           >
             <path
@@ -249,12 +333,12 @@ function Load({
             />
           </svg>
           <span
-            className="pointer-events-none absolute right-0 text-[12px] text-fg"
+            className="absolute right-0 text-[12px] text-fg"
             style={{bottom: `calc(${pct(last)}% + 3px)`}}
           >
             capacity {wholeHours(last)}
           </span>
-        </>
+        </div>
       )}
     </div>
   );
@@ -288,30 +372,31 @@ function placeNames(items: Item[], pos: Position, width: number): Mark[] {
   });
 }
 
-/** A project: its hours a week as the bar's height, and what's due when. */
-function ProjectRow({
+/**
+ * A project: a block for each week, as high as the hours it needs then (those
+ * in sessions stronger), and what's due when. Memoized: hovering redraws only the backdrop and the card.
+ */
+const ProjectRow = memo(function ProjectRow({
   row,
   color,
   today,
-  pos,
   from,
   width,
   onMoving,
-  children,
 }: {
   row: PlanRow;
   color: string;
   today: ISODate;
-  pos: Position;
   /** The first day shown. */
   from: ISODate;
   /** The chart's width in pixels. */
   width: number;
   onMoving(moving: MovedProject | null): void;
-  children: ReactNode;
 }) {
   const openItem = useUi(s => s.openItem);
-  const {project, start, end, left, weeks, unestimated, undated} = row;
+  const {project, start, end, left, weeks, planned} = row;
+  const {unestimated, undated} = row;
+  const pos = positions(from, weeks.length);
   const a = Math.max(0, pos(start));
   const b = end ? Math.min(100, pos(addDays(end, 1))) : 0;
   const marks = placeNames(
@@ -322,17 +407,25 @@ function ProjectRow({
   const lines = Math.max(1, ...marks.map(m => m.line + 1));
   /** The bar's foot, above the names. */
   const base = 8 + lines * NAME_LINE;
-  const height = base + 10 + Math.max(...weeks) * PLAN_HOUR_PX;
+  const height = base + 22 + Math.max(...weeks) * PLAN_HOUR_PX;
   const behind = weeksBehind(row, today);
   const link = href({name: 'projects', id: project.id});
   const weekWidth = 100 / weeks.length;
   const dayWidth = width / (weeks.length * 7);
+  const numbered = dayWidth * 7 >= PLAN_NUMBER_MIN_PX;
+  // Its line is under whole weeks, as the blocks are.
+  const firstWeek = Math.floor(a / weekWidth);
+  const lastWeek = Math.ceil(b / weekWidth - 0.01);
   const busy = weeks.map((hours, i) => (hours > 0.05 ? i + 1 : 0));
   /** Where the row is empty from, for the hours with no date. */
-  const free = Math.max(b, pos(today), Math.max(...busy) * weekWidth);
+  const free = Math.max(
+    lastWeek * weekWidth,
+    pos(today),
+    Math.max(...busy) * weekWidth,
+  );
   const roomForUndated = free < 80;
   return (
-    <div className="flex">
+    <div className="relative flex border-b border-line/60">
       <a
         href={link}
         className={`${LEFT} group flex flex-col justify-end`}
@@ -359,34 +452,48 @@ function ProjectRow({
       </a>
       <div
         className="group/row relative flex-1"
+        data-week-chart={project.id}
         style={{height: Math.max(54, height)}}
       >
-        {children}
-        {weeks.map((hours, i) => {
-          const from = Math.max(i * weekWidth, a);
-          const to = Math.min((i + 1) * weekWidth, end ? b : 100);
-          return (
+        {weeks.map(
+          (hours, i) =>
             hours > 0.05 && (
               <span
                 key={i}
-                className="absolute"
+                className="absolute text-center text-[11px] text-fg tabular-nums"
                 style={{
-                  left: `${Math.min(from, i * weekWidth + weekWidth / 2)}%`,
-                  width: `calc(${Math.max(to - from, weekWidth / 2)}% + 0.5px)`,
+                  left: `${i * weekWidth}%`,
+                  width: `${weekWidth}%`,
                   height: hours * PLAN_HOUR_PX,
                   bottom: base,
-                  background: quiet(color),
                 }}
-              />
-            )
-          );
-        })}
+              >
+                <span
+                  className={`absolute inset-y-0 overflow-hidden rounded-t-[3px] ${WEEK_GAP}`}
+                  style={{background: faint(color)}}
+                >
+                  <span
+                    className="absolute inset-x-0 bottom-0"
+                    style={{
+                      height: planned[i] * PLAN_HOUR_PX,
+                      background: quiet(color),
+                    }}
+                  />
+                </span>
+                {numbered && hours >= 0.5 && (
+                  <span className="absolute inset-x-0 bottom-full leading-[14px]">
+                    {wholeHours(hours)}
+                  </span>
+                )}
+              </span>
+            ),
+        )}
         {b > a && (
           <span
             className="absolute h-0.5"
             style={{
-              left: `${a}%`,
-              width: `${b - a}%`,
+              left: `${firstWeek * weekWidth}%`,
+              width: `${(lastWeek - firstWeek) * weekWidth}%`,
               bottom: base - 1,
               background: color,
             }}
@@ -449,7 +556,7 @@ function ProjectRow({
       </div>
     </div>
   );
-}
+});
 
 /** An end of a project's bar: drag it, or move it with the arrow keys. */
 function Edge({
@@ -496,6 +603,7 @@ function Edge({
   };
   return (
     <button
+      data-edge
       aria-label={`${label}, ${shortDate(date)}`}
       title="Drag to move it, or use the arrow keys"
       className={`absolute z-10 h-5 w-4 -translate-x-1/2 cursor-ew-resize touch-none group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${to ? '' : 'opacity-0'}`}
@@ -560,7 +668,7 @@ function Milestone({
       <button
         className={mark}
         style={at}
-        title={label}
+        data-due={item.dueDate}
         aria-label={label}
         onClick={onOpen}
       />
@@ -577,7 +685,7 @@ function Milestone({
       <button
         className="absolute text-[12px] leading-[15px] whitespace-nowrap text-fg hover:underline"
         style={{left, bottom: base - 5 - (line + 1) * NAME_LINE}}
-        title={label}
+        data-due={item.dueDate}
         aria-label={label}
         onClick={onOpen}
       >

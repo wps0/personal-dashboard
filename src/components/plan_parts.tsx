@@ -1,15 +1,28 @@
 /** @fileoverview What the long-term plan's desktop chart and phone list share. */
 
+import {addDays, shortDate} from '../model/dates';
 import type {PlanRow, PlanWeek} from '../model/horizon';
+import type {ISODate} from '../model/types';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 
 /** Whole hours: "24h". */
 export const wholeHours = (x: number) => `${Math.round(x)}h`;
 
+/** A week's days: "11 to 17 Jan", "28 Dec to 3 Jan". */
+export function weekRange(monday: ISODate): string {
+  const end = addDays(monday, 6);
+  const sameMonth = monday.slice(0, 7) === end.slice(0, 7);
+  return `${sameMonth ? Number(monday.slice(8)) : shortDate(monday)} to ${shortDate(end)}`;
+}
+
 /** An area's colour, quieter; solid, so weeks side by side show no seams. */
 export const quiet = (color: string) =>
   `color-mix(in srgb, ${color} 60%, var(--color-bg))`;
+
+/** The same for hours not in a session yet. */
+export const faint = (color: string) =>
+  `color-mix(in srgb, ${color} 32%, var(--color-bg))`;
 
 /** The hours over a week's capacity. */
 export const OVER_FILL =
@@ -53,3 +66,40 @@ export function AreaToggles({className}: {className: string}) {
     </div>
   );
 }
+
+/** What the chart's marks mean. */
+export function PlanKey() {
+  return (
+    <ul className="flex flex-wrap justify-end gap-x-4 text-[12px] text-dim">
+      {KEY.map(k => (
+        <li key={k.label} className="flex items-center gap-1.5">
+          <span className={k.mark} style={{background: k.fill}} />
+          {k.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const KEY: {label: string; mark: string; fill?: string}[] = [
+  {
+    label: 'hours needed',
+    mark: 'h-3 w-3 rounded-t-[3px]',
+    fill: faint('var(--color-dim)'),
+  },
+  {
+    label: 'planned already',
+    mark: 'h-3 w-3 rounded-t-[3px]',
+    fill: 'var(--color-dim)',
+  },
+  {
+    label: 'over capacity',
+    mark: 'h-3 w-3 rounded-t-[3px]',
+    fill: OVER_FILL,
+  },
+  {
+    label: 'task due',
+    mark: 'h-2 w-2 rounded-full border-2 border-strong',
+  },
+  {label: 'exam', mark: 'h-2 w-2 rotate-45 bg-strong'},
+];

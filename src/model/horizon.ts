@@ -26,6 +26,8 @@ export interface PlanRow {
   left: number;
   /** Hours needed in each of the weeks asked for. */
   weeks: number[];
+  /** Of them, those in sessions, done or to come. */
+  planned: number[];
   /** Its open tasks with a due date, soonest first. */
   due: Item[];
   /** Open tasks with no estimate, so not in the hours. */
@@ -69,7 +71,13 @@ function weeksOf(
   start: ISODate,
   end: ISODate | undefined,
   today: ISODate,
-): {weeks: Map<ISODate, number>; left: number; undated: number} {
+): {
+  weeks: Map<ISODate, number>;
+  /** Of `weeks`, the hours in sessions. */
+  planned: Map<ISODate, number>;
+  left: number;
+  undated: number;
+} {
   const thisWeek = startOfWeek(today, MONDAY);
   const weeks = new Map<ISODate, number>();
   const add = (week: ISODate, hours: number) =>
@@ -84,13 +92,15 @@ function weeksOf(
       add(startOfWeek(s.date, MONDAY), s.plannedHours);
     }
   }
-  if (isItemDone(item)) return {weeks, left: 0, undated: 0};
+  const inSessions = new Map(weeks);
+  if (isItemDone(item))
+    return {weeks, planned: inSessions, left: 0, undated: 0};
   const rest = Math.max(
     0,
     (item.estimateHours ?? 0) - actualHours([...sessions]) - planned,
   );
   const left = planned + rest;
-  if (!rest || !end) return {weeks, left, undated: rest};
+  if (!rest || !end) return {weeks, planned: inSessions, left, undated: rest};
   const last = later(thisWeek, startOfWeek(end, MONDAY));
   const first = earlier(last, later(thisWeek, startOfWeek(start, MONDAY)));
   const open = mondays(first, daysBetween(first, last) / 7 + 1);
@@ -98,7 +108,7 @@ function weeksOf(
     open.map(w => weeks.get(w) ?? 0),
     rest,
   ).forEach((h, i) => add(open[i], h));
-  return {weeks, left, undated: 0};
+  return {weeks, planned: inSessions, left, undated: 0};
 }
 
 /**
@@ -124,6 +134,7 @@ export function horizon(
     const end = project.dueDate ?? due.at(-1)?.dueDate;
     const start = startOf(project, today);
     const weeks = new Array<number>(n).fill(0);
+    const planned = new Array<number>(n).fill(0);
     let spent = 0;
     let left = 0;
     let undated = 0;
@@ -133,7 +144,10 @@ export function horizon(
       spent += actualHours(own);
       left += needs.left;
       undated += needs.undated;
-      shown.forEach((w, i) => (weeks[i] += needs.weeks.get(w) ?? 0));
+      shown.forEach((w, i) => {
+        weeks[i] += needs.weeks.get(w) ?? 0;
+        planned[i] += needs.planned.get(w) ?? 0;
+      });
     }
     return [
       {
@@ -143,6 +157,7 @@ export function horizon(
         spent,
         left,
         weeks,
+        planned,
         due,
         unestimated: open.filter(i => i.estimateHours === undefined).length,
         undated,

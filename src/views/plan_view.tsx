@@ -10,9 +10,11 @@ import {PlanChart, type MovedProject} from '../components/plan_chart';
 import {
   AreaToggles,
   OVER_FILL,
+  PlanKey,
   busiest,
   dueIn,
   quiet,
+  weekRange,
   wholeHours,
 } from '../components/plan_parts';
 import {
@@ -138,37 +140,40 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
             </h1>
             <p className="mt-0.5 text-[13px] text-dim">{summary.rest}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              className="icon-btn disabled:opacity-40"
-              aria-label="Earlier weeks"
-              disabled={from === thisWeek}
-              onClick={() => go(addDays(from, -step))}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button className="btn-ghost" onClick={() => go(thisWeek)}>
-              Today
-            </button>
-            <button
-              className="icon-btn"
-              aria-label="Later weeks"
-              onClick={() => go(addDays(from, step))}
-            >
-              <ChevronRight size={16} />
-            </button>
-            <div className="ml-3 flex">
-              {PLAN_LENGTHS_WEEKS.map(l => (
-                <button
-                  key={l.weeks}
-                  aria-pressed={l.weeks === length}
-                  onClick={() => setLength(l.weeks)}
-                  className={`border-b-2 px-2 py-0.5 ${l.weeks === length ? 'border-accent text-strong' : 'border-transparent text-dim hover:text-fg'}`}
-                >
-                  {l.label}
-                </button>
-              ))}
+          <div className="shrink-0">
+            <div className="flex items-center justify-end gap-1">
+              <button
+                className="icon-btn disabled:opacity-40"
+                aria-label="Earlier weeks"
+                disabled={from === thisWeek}
+                onClick={() => go(addDays(from, -step))}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button className="btn-ghost" onClick={() => go(thisWeek)}>
+                Today
+              </button>
+              <button
+                className="icon-btn"
+                aria-label="Later weeks"
+                onClick={() => go(addDays(from, step))}
+              >
+                <ChevronRight size={16} />
+              </button>
+              <div className="ml-3 flex">
+                {PLAN_LENGTHS_WEEKS.map(l => (
+                  <button
+                    key={l.weeks}
+                    aria-pressed={l.weeks === length}
+                    onClick={() => setLength(l.weeks)}
+                    className={`border-b-2 px-2 py-0.5 ${l.weeks === length ? 'border-accent text-strong' : 'border-transparent text-dim hover:text-fg'}`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
             </div>
+            <PlanKey />
           </div>
         </div>
         <PlanChart
@@ -203,7 +208,7 @@ function WeekPanel({
     <aside className="scroll-thin w-80 shrink-0 overflow-y-auto border-l border-line bg-panel px-5 py-6">
       <div className="flex items-start">
         <h2 className="flex-1 text-[18px] leading-tight font-semibold text-strong">
-          {shortDate(week.start)} to {shortDate(addDays(week.start, 6))}
+          {weekRange(week.start)}
         </h2>
         <button
           className="icon-btn -mt-1"
