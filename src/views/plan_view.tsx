@@ -6,6 +6,7 @@
 import {ChevronLeft, ChevronRight, X} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {setProjectDates} from '../actions';
+import {CapacityNote} from '../components/capacity_note';
 import {PlanChart, type MovedProject} from '../components/plan_chart';
 import {
   AreaToggles,
@@ -38,6 +39,7 @@ import {
 import {
   canWait,
   horizon,
+  pastWeeks,
   planSummary,
   planWeeks,
   usualHours,
@@ -65,20 +67,20 @@ function usePlan(from: ISODate, n: number, moving: MovedProject | null) {
       : stored;
     const rows = horizon({projects, items, allocations}, today, from, n);
     const counted = rows.filter(r => !hidden.includes(r.project.areaId));
-    const capacity = usualHours(
-      allocations.filter(a => {
-        const item = lookups.item(a.itemId);
-        const area = item && lookups.project(item.projectId)?.areaId;
-        return !area || !hidden.includes(area);
-      }),
-      today,
-    );
+    const sessions = allocations.filter(a => {
+      const item = lookups.item(a.itemId);
+      const area = item && lookups.project(item.projectId)?.areaId;
+      return !area || !hidden.includes(area);
+    });
+    const capacity = usualHours(sessions, today);
     const weeks = planWeeks(counted, areas, from, n, capacity);
     return {
       today,
       rows,
       counted,
       weeks,
+      capacity,
+      past: pastWeeks(sessions, today),
       summary: planSummary(weeks, today, capacity),
     };
   }, [
@@ -128,7 +130,11 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
     goTo: go,
   });
   const [moving, setMoving] = useState<MovedProject | null>(null);
-  const {today, rows, counted, weeks, summary} = usePlan(from, length, moving);
+  const {today, rows, counted, weeks, capacity, past, summary} = usePlan(
+    from,
+    length,
+    moving,
+  );
   const opened = weeks.findIndex(w => w.start === open);
   return (
     <div className="flex h-full">
@@ -138,7 +144,9 @@ function PlanPage({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
             <h1 className="text-[17px] leading-tight font-semibold text-strong">
               {summary.main}
             </h1>
-            <p className="mt-0.5 text-[13px] text-dim">{summary.rest}</p>
+            <p className="mt-0.5 text-[13px] text-dim">
+              {summary.rest} <CapacityNote capacity={capacity} past={past} />
+            </p>
           </div>
           <div className="shrink-0">
             <div className="flex items-center justify-end gap-1">
@@ -336,7 +344,11 @@ function CanWait({week}: {week: ISODate}) {
 
 /** On a phone: the weeks as a list, each opening to its hours by project. */
 function PlanList({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
-  const {counted, weeks, summary} = usePlan(thisWeek, PLAN_PHONE_WEEKS, null);
+  const {counted, weeks, capacity, past, summary} = usePlan(
+    thisWeek,
+    PLAN_PHONE_WEEKS,
+    null,
+  );
   const max = Math.max(1, ...weeks.map(w => Math.max(w.need, w.capacity ?? 0)));
   const pct = (hours: number) => `${(hours / max) * 100}%`;
   return (
@@ -345,7 +357,9 @@ function PlanList({open, thisWeek}: {open?: ISODate; thisWeek: ISODate}) {
         <h1 className="text-[20px] leading-tight font-semibold text-balance text-strong">
           {summary.main}
         </h1>
-        <p className="mt-1.5 text-[14px] text-dim">{summary.rest}</p>
+        <p className="mt-1.5 text-[14px] text-dim">
+          {summary.rest} <CapacityNote capacity={capacity} past={past} />
+        </p>
         <AreaToggles className="mt-2 gap-x-4 [&>label]:min-h-9 [&>label]:text-[14px]" />
       </div>
       <ul>
