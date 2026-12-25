@@ -214,6 +214,7 @@ function withClimb(
   };
 }
 
+/** Changes a climb; if nothing in `patch` is new, returns the same data. */
 export function updateClimb(
   data: ClimbData,
   id: string,
@@ -221,6 +222,9 @@ export function updateClimb(
     Pick<Climb, 'at' | 'grade' | 'tries' | 'colourId' | 'name' | 'comment'>
   >,
 ): ClimbData {
+  const keys = Object.keys(patch) as (keyof typeof patch)[];
+  const climb = data.sessions.flatMap(s => s.climbs).find(c => c.id === id);
+  if (!climb || keys.every(k => climb[k] === patch[k])) return data;
   return withClimb(data, id, c => ({...c, ...patch}));
 }
 

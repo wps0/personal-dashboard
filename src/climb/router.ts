@@ -63,5 +63,49 @@ export function useRoute(): Route {
 
 /** Goes to `route` by changing the address's hash. */
 export function navigate(route: Route) {
-  location.hash = href(route);
+  // From a sheet, in place of its step: back is then the screen under it.
+  if (onSheetStep()) location.replace(href(route));
+  else location.hash = href(route);
+}
+
+/** What an open sheet's step in the history holds. */
+const SHEET_STEP = {sheet: true};
+let openSheets = 0;
+/** Whether the step of a closed sheet is on its way out. */
+let leaving = false;
+
+function onSheetStep(): boolean {
+  return (history.state as {sheet?: boolean} | null)?.sheet === true;
+}
+
+/** Takes a closed sheet's step out of the history, unless back did. */
+function dropSheetStep() {
+  if (openSheets || leaving || !onSheetStep()) return;
+  leaving = true;
+  const left = () => {
+    leaving = false;
+    // Another sheet opened meanwhile.
+    if (openSheets) history.pushState(SHEET_STEP, '');
+  };
+  window.addEventListener('popstate', left, {once: true});
+  history.back();
+}
+
+/**
+ * Gives an open sheet a step of its own in the history, so going back calls
+ * `onBack` and the screen stays. Call what it returns once it's closed.
+ */
+export function holdBack(onBack: () => void): () => void {
+  openSheets++;
+  if (!onSheetStep()) history.pushState(SHEET_STEP, '');
+  const popped = () => {
+    if (!onSheetStep()) onBack();
+  };
+  window.addEventListener('popstate', popped);
+  return () => {
+    window.removeEventListener('popstate', popped);
+    openSheets--;
+    // Later: strict mode opens it again at once.
+    queueMicrotask(dropSheetStep);
+  };
 }
