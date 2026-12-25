@@ -96,7 +96,10 @@ describe('the long-term plan', () => {
       [item('lab', {estimateHours: 9, dueDate: '2026-10-22'})],
       [alloc('lab', '2026-10-08', 3)],
     );
-    expect(rowOf(d).weeks).toEqual([3, 3, 3, 0]);
+    expect(rowOf(d)).toMatchObject({
+      weeks: [3, 3, 3, 0],
+      planned: [3, 0, 0, 0],
+    });
   });
 
   it("counts this week's hours already spent, and leaves out missed sessions", () => {
@@ -111,6 +114,7 @@ describe('the long-term plan', () => {
       spent: 4,
       left: 5,
       weeks: [4, 2.5, 2.5, 0],
+      planned: [4, 0, 0, 0],
     });
   });
 
