@@ -5,6 +5,7 @@ import {
   fromMinutes,
   layoutSpans,
   moveStart,
+  moveStartOvernight,
   parseTime,
   showEnd,
   slotRange,
@@ -87,6 +88,22 @@ describe('moveStart', () => {
       start: '12:00',
       end: '12:15',
     });
+  });
+});
+
+describe('moveStartOvernight', () => {
+  const move = (start: string, end: string, to: string) =>
+    moveStartOvernight({start, end}, to).end;
+
+  it('keeps the length, past midnight too', () => {
+    expect(move('23:00', '07:00', '22:00')).toBe('06:00');
+    expect(move('20:00', '22:00', '23:00')).toBe('01:00');
+  });
+
+  it('counts an end of 23:59 as midnight', () => {
+    expect(move('20:00', '23:59', '19:00')).toBe('23:00');
+    expect(move('20:00', '22:00', '22:00')).toBe('23:59');
+    expect(move('00:00', '23:59', '01:00')).toBe('00:45');
   });
 });
 

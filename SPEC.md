@@ -221,6 +221,8 @@ Each day box is a hybrid of three parts:
     view leaves it out.
   - **Can end after midnight:** an end before the start ends the next day
     (sleep). It's drawn at the end of its day and the start of the next.
+    Only reserved time can: on another tab of the create card it ends at
+    midnight, and its own card doesn't make it an event.
     Either piece can be dragged: the whole event moves, keeping its length,
     and may start or stop running past midnight (a block within a day can
     slide past it too). Each piece's edges resize it, the ones at midnight
