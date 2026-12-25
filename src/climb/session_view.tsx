@@ -20,7 +20,7 @@ import {
 } from './model/sessions';
 import {href, navigate} from './router';
 import {change, useClimb} from './store';
-import {Header, Swatch, UndoBar, WIDTH} from './ui';
+import {Header, Swatch, TopBar, UndoBar, WIDTH} from './ui';
 
 /** The time now, updated every `ms`. */
 function useNow(ms: number): Date {
@@ -41,6 +41,7 @@ export function SessionView() {
   if (!session)
     return (
       <div className="flex h-full flex-col bg-bg text-[15px]">
+        <TopBar active={null} />
         <Header
           title="No session running"
           back={{name: 'today'}}
@@ -84,6 +85,7 @@ export function SessionView() {
 
   return (
     <div className={`relative flex h-full flex-col bg-bg text-[15px] ${WIDTH}`}>
+      <TopBar active={null} />
       <Header
         back={{name: 'today'}}
         title={
