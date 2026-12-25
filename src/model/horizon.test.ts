@@ -16,6 +16,7 @@ import {
   emptyData,
   type Allocation,
   type AppData,
+  type Settings,
   type InitOf,
   type Item,
 } from './types';
@@ -225,11 +226,10 @@ describe('the capacity of a week', () => {
       item('lab', {estimateHours: 24, dueDate: '2026-10-14'}),
       item('exam', {estimateHours: 8, dueDate: '2026-10-29'}),
     ]);
-    const say = (capacity?: number) =>
+    const say = (capacity?: number, own?: Settings['weekCapacity']) =>
       planSummary(
-        planWeeks(horizon(d, TODAY, WEEK, 4), d.areas, WEEK, 4, capacity),
+        planWeeks(horizon(d, TODAY, WEEK, 4), d.areas, WEEK, 4, capacity, own),
         TODAY,
-        capacity,
       );
     expect(say(10)).toEqual({
       main: 'Until 18 Oct your plans need 14h a week. Your capacity is 10h.',
@@ -237,8 +237,28 @@ describe('the capacity of a week', () => {
     });
     expect(say(20).main).toBe('Your plans fit.');
     expect(say().main).toBe('The busiest week is 5 Oct, with 14h.');
+    expect(planSummary(planWeeks([], d.areas, WEEK, 4, 10), TODAY).main).toBe(
+      'No hours to plan yet.',
+    );
+    // A week with its own hours, and one with only a note.
+    const own = {
+      '2026-10-12': create(pb.WeekCapacitySchema, {hours: 6, note: 'Trip'}),
+      '2026-10-19': create(pb.WeekCapacitySchema, {note: 'Exams'}),
+    };
+    expect(say(10, own)).toEqual({
+      main: 'Until 18 Oct your plans need 14h a week. Your capacity is 8h on average.',
+      rest: 'That’s 12h over in all. After that, everything fits.',
+    });
     expect(
-      planSummary(planWeeks([], d.areas, WEEK, 4, 10), TODAY, 10).main,
-    ).toBe('No hours to plan yet.');
+      planWeeks([], d.areas, WEEK, 3, 10, own).map(w => [w.capacity, w.note]),
+    ).toEqual([
+      [10, undefined],
+      [6, 'Trip'],
+      [10, 'Exams'],
+    ]);
+    // Own hours for one week, and nothing known of the others.
+    expect(say(undefined, own).main).toBe(
+      'The busiest week is 5 Oct, with 14h.',
+    );
   });
 });

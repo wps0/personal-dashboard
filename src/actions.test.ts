@@ -24,6 +24,7 @@ import {
   sessionToEvent,
   setEventKind,
   setStatus,
+  setWeekCapacity,
   setWeekTarget,
   updateWorkSpan,
 } from './actions';
@@ -476,6 +477,19 @@ describe('the work log', () => {
     });
     setWeekTarget('2026-10-12', null);
     expect(useStore.getState().data.settings.weekWorkTargets).toEqual({});
+  });
+
+  it('sets a week’s own capacity and a note, and drops it when both are gone', () => {
+    const own = () => useStore.getState().data.settings.weekCapacity;
+    setWeekCapacity('2026-10-12', {hours: 0});
+    setWeekCapacity('2026-10-12', {note: 'Skiing'});
+    expect(own()).toMatchObject({'2026-10-12': {hours: 0, note: 'Skiing'}});
+    setWeekCapacity('2026-10-12', {hours: undefined});
+    expect(own()['2026-10-12'].hours).toBeUndefined();
+    setWeekCapacity('2026-10-12', {note: ''});
+    expect(own()).toEqual({});
+    undoLast();
+    expect(own()).toMatchObject({'2026-10-12': {note: 'Skiing'}});
   });
 });
 

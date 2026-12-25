@@ -13,7 +13,15 @@ import {
   toISODate,
 } from './dates';
 import {actualHours, allocationsByItem, isItemDone} from './selectors';
-import type {Allocation, AppData, Area, ISODate, Item, Project} from './types';
+import type {
+  Allocation,
+  AppData,
+  Area,
+  ISODate,
+  Item,
+  Project,
+  Settings,
+} from './types';
 
 /** A project's row in the plan. */
 export interface PlanRow {
@@ -261,16 +269,20 @@ export interface PlanWeek {
   need: number;
   /** The hours there are for it; unset while unknown. */
   capacity?: number;
+  /** Why it differs from other weeks. */
+  note?: string;
   /** Hours over the capacity; 0 under half an hour. */
   over: number;
 }
 
+/** `own` holds the weeks with a capacity or a note of their own. */
 export function planWeeks(
   rows: readonly PlanRow[],
   areas: readonly Area[],
   from: ISODate,
   n: number,
   capacity: number | undefined,
+  own: Settings['weekCapacity'] = {},
 ): PlanWeek[] {
   return mondays(from, n).map((start, i) => {
     const byArea = areas.map(area => ({
@@ -280,8 +292,16 @@ export function planWeeks(
         .reduce((sum, r) => sum + r.weeks[i], 0),
     }));
     const need = byArea.reduce((sum, a) => sum + a.hours, 0);
-    const over = capacity === undefined ? 0 : need - capacity;
-    return {start, byArea, need, capacity, over: over > 0.5 ? over : 0};
+    const room = own[start]?.hours ?? capacity;
+    const over = room === undefined ? 0 : need - room;
+    return {
+      start,
+      byArea,
+      need,
+      capacity: room,
+      note: own[start]?.note.trim() || undefined,
+      over: over > 0.5 ? over : 0,
+    };
   });
 }
 
@@ -291,7 +311,6 @@ const hours = (x: number) => `${Math.round(x)}h`;
 export function planSummary(
   weeks: readonly PlanWeek[],
   today: ISODate,
-  capacity: number | undefined,
 ): {main: string; rest: string} {
   const top = weeks.reduce((a, b) => (b.need > a.need ? b : a));
   if (!top.need)
@@ -299,10 +318,10 @@ export function planSummary(
       main: 'No hours to plan yet.',
       rest: 'Give tasks an estimate and a due date, and the weeks up to it fill up here.',
     };
-  if (capacity === undefined)
+  if (weeks.some(w => w.capacity === undefined))
     return {
       main: `The busiest week is ${shortDate(top.start)}, with ${hours(top.need)}.`,
-      rest: 'Your capacity shows once you’ve checked off sessions for a week: it’s what you usually spend.',
+      rest: 'Your capacity shows once you’ve checked off sessions for a week, or set it yourself.',
     };
   const over = weeks.filter(w => w.over);
   if (!over.length)
@@ -333,8 +352,10 @@ export function planSummary(
     run[0].start <= today
       ? `Until ${until}`
       : `From ${shortDate(run[0].start)} to ${until}`;
+  const room = hours(total(w => w.capacity!) / run.length);
+  const even = run.every(w => hours(w.capacity!) === room);
   return {
-    main: `${when} your plans need ${hours(total(w => w.need) / run.length)} a week. Your capacity is ${hours(capacity)}.`,
+    main: `${when} your plans need ${hours(total(w => w.need) / run.length)} a week. Your capacity is ${room}${even ? '' : ' on average'}.`,
     rest: `That’s ${hours(total(w => w.over))} over in all. ${also}`,
   };
 }

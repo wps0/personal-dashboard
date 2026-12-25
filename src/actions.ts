@@ -353,6 +353,23 @@ export function setWeekTarget(start: ISODate, hours: number | null) {
   );
 }
 
+/** The long-term plan's hours a week; undefined for what's usually spent. */
+export function setPlanCapacity(hours: number | undefined) {
+  withUndo('Capacity changed', () => s().setPlanCapacity(hours), {quiet: true});
+}
+
+/** A single week's own capacity and note, by its Monday. */
+export function setWeekCapacity(
+  monday: ISODate,
+  patch: {hours?: number | undefined; note?: string},
+) {
+  withUndo(
+    `Capacity of the week of ${shortDate(monday)} changed`,
+    () => s().setWeekCapacity(monday, patch),
+    {quiet: true},
+  );
+}
+
 /**
  * Moves a task on with one tap: to do → in progress → done → to do. Quiet,
  * so a slip is undone from the undo bar (or with Ctrl+Z).

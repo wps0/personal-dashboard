@@ -146,6 +146,7 @@ function WholeWeek({
           (week.over
             ? `, ${wholeHours(week.over)} over your capacity`
             : ` of your ${wholeHours(week.capacity)}`)}
+        {week.note && ` (${week.note})`}
       </p>
       <ul className="mt-1">
         {busiest(rows, index).map(r => (

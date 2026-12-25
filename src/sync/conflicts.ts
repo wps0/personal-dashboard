@@ -58,6 +58,8 @@ const FIELDS: Record<string, string> = {
   text: 'text',
   workTarget: 'weekly work target',
   weekWorkTargets: 'week’s work target',
+  planCapacity: 'capacity',
+  weekCapacity: 'week’s capacity',
   workLabel: 'work label',
   googleTasks: 'Google Tasks',
 };

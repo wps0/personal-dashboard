@@ -100,6 +100,7 @@ export function PlanChart({
     setHover({index, row, left: box.left + index * weekWidth, top, bottom});
   };
 
+  const noted = weeks.some(w => w.note);
   return (
     <div
       ref={frame}
@@ -118,6 +119,7 @@ export function PlanChart({
             <span className="mt-auto text-right leading-[18px]">Week of</span>
             <AreaToggles className="h-15 content-end gap-x-3 gap-y-0.5" />
             <span className="text-right leading-[18px]">Hours needed</span>
+            {noted && <span className="h-[18px]" />}
           </div>
           <div
             className="relative flex-1"
@@ -141,6 +143,7 @@ export function PlanChart({
             <Backdrop weeks={weeks} open={open} hover={hover?.index} />
             <Dates weeks={weeks} today={today} numbered={numbered} />
             <Load weeks={weeks} open={open} numbered={numbered} />
+            {noted && <Notes weeks={weeks} />}
           </div>
         </div>
       </div>
@@ -239,6 +242,40 @@ function Dates({
           </span>
         </span>
       ))}
+    </div>
+  );
+}
+
+/** The weeks' own notes; one shared by weeks in a row spans them. */
+function Notes({weeks}: {weeks: PlanWeek[]}) {
+  const pct = 100 / weeks.length;
+  return (
+    <div aria-hidden className="relative h-[18px] text-[12px] text-fg">
+      {weeks.map((w, i) => {
+        if (!w.note || w.note === weeks[i - 1]?.note) return null;
+        let end = i + 1;
+        while (weeks[end]?.note === w.note) end++;
+        // Its name may run on until the next note.
+        let room = end;
+        while (room < weeks.length && !weeks[room].note) room++;
+        return (
+          <span key={w.start}>
+            <span
+              className="absolute top-0 h-0.5 bg-fg"
+              style={{
+                left: `calc(${i * pct}% + 1.5px)`,
+                width: `calc(${(end - i) * pct}% - 3px)`,
+              }}
+            />
+            <span
+              className="absolute top-0.5 truncate pl-1 leading-4"
+              style={{left: `${i * pct}%`, maxWidth: `${(room - i) * pct}%`}}
+            >
+              {w.note}
+            </span>
+          </span>
+        );
+      })}
     </div>
   );
 }

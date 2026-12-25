@@ -118,6 +118,16 @@ group('describe', () => {
       describe({path: ['settings', 'workTarget'], local: 40, remote: 32}, data)
         .field,
     ).toBe('weekly work target');
+    expect(
+      describe(
+        {
+          path: ['settings', 'weekCapacity', '2026-10-12', 'hours'],
+          local: 6,
+          remote: 8,
+        },
+        data,
+      ).field,
+    ).toBe('week’s capacity › 2026-10-12 › hours');
     data.workLog.push(
       create(pb.WorkSpanSchema, {id: 'h', date: '2026-10-14', hours: 7.5}),
     );
