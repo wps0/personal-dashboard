@@ -3,6 +3,7 @@ import {timestampFromDate} from '@bufbuild/protobuf/wkt';
 import {describe, expect, it} from 'vitest';
 import * as pb from '../../gen/climb/climb_pb';
 import {emptyData, GradeSystem, type ClimbData} from './data';
+import {datesText} from './dates';
 import {gradeOf} from './grades';
 import {addPlace} from './places';
 import {
@@ -81,6 +82,29 @@ function fixture(): ClimbData {
   return data;
 }
 
+/** One session in V grades, on 2 November, with climbs as [grade, tries]. */
+function vSession(climbs: [string, number][]): ClimbData {
+  const [data, placeId] = addPlace(emptyData(), 'V');
+  const at = timestampFromDate(new Date('2026-11-02T18:00'));
+  data.sessions.push(
+    create(pb.SessionSchema, {
+      id: 'v',
+      placeId,
+      start: at,
+      end: at,
+      climbs: climbs.map(([grade, tries], i) =>
+        create(pb.ClimbSchema, {
+          id: `v${i}`,
+          at,
+          grade: gradeOf(GradeSystem.V, grade),
+          tries,
+        }),
+      ),
+    }),
+  );
+  return data;
+}
+
 describe('periods', () => {
   it('come from presets, and are compared with the same length before or a year earlier', () => {
     const data = fixture();
@@ -106,6 +130,12 @@ describe('periods', () => {
     );
   });
 
+  it('say their days in words', () => {
+    expect(datesText('2026-12-08', '2026-12-14')).toBe('8 to 14 Dec');
+    expect(datesText('2026-11-30', '2026-12-06')).toBe('30 Nov to 6 Dec');
+    expect(datesText('2026-12-08', '2026-12-08')).toBe('8 Dec');
+  });
+
   it('go by week, or by month when long', () => {
     const weeks = bucketsOf({from: '2026-11-04', to: '2026-11-23'});
     expect(weeks.map(b => b.from)).toEqual([
@@ -117,6 +147,14 @@ describe('periods', () => {
     const months = bucketsOf({from: '2025-11-10', to: '2026-11-23'});
     expect(months[0].label).toBe('Nov');
     expect(months[2].label).toBe('Jan 2026');
+    // Only the days in the period: Progress counts no others.
+    expect(weeks.map(b => b.dates)).toEqual([
+      '4 to 8 Nov',
+      '9 to 15 Nov',
+      '16 to 22 Nov',
+      '23 Nov',
+    ]);
+    expect(months[2].dates).toBe('January 2026');
     expect(months).toHaveLength(13);
   });
 });
@@ -150,6 +188,7 @@ describe('numbers over a period', () => {
       label: '6A',
       now: 2,
       past: 2,
+      flashed: 2,
     });
     const tries = triesByGrade(data, nov, oct, GYM_A, FONT);
     expect(tries.find(r => r.label === '6A')).toEqual({
@@ -162,6 +201,32 @@ describe('numbers over a period', () => {
       now: 6,
       past: null,
     });
+  });
+
+  it('count the flashes in each row, in "+" and "and below" rows too', () => {
+    const v = vSession([
+      ['V9', 2],
+      ['V8', 1],
+      ['V7', 1],
+      ['V6', 1],
+      ['V5', 1],
+      ['V4', 1],
+      ['V4+', 1],
+      ['V4+', 3],
+      ['V2', 1],
+      ['V1', 1],
+      ['V1', 2],
+    ]);
+    const rows = byGrade(v, nov, null, ALL, GradeSystem.V);
+    expect(rows.map(r => [r.label, r.now, r.flashed])).toEqual([
+      ['V9', 1, 0],
+      ['V8', 1, 1],
+      ['V7', 1, 1],
+      ['V6', 1, 1],
+      ['V5', 1, 1],
+      ['V4', 3, 2],
+      ['V2 and below', 3, 2],
+    ]);
   });
 
   it('find the last session, at the chosen gym, in days before today', () => {
@@ -189,9 +254,7 @@ describe('numbers over a period', () => {
   });
 
   it("count a V grade's + with it, so the columns reach further down", () => {
-    const [v, placeId] = addPlace(emptyData(), 'V');
-    const at = timestampFromDate(new Date('2026-11-02T18:00'));
-    const climbs: [string, number][] = [
+    const v = vSession([
       ['V2', 1],
       ['V3+', 1],
       ['V4', 1],
@@ -199,23 +262,7 @@ describe('numbers over a period', () => {
       ['V5', 3],
       ['V5+', 5],
       ['V6', 6],
-    ];
-    v.sessions.push(
-      create(pb.SessionSchema, {
-        id: 'v',
-        placeId,
-        start: at,
-        end: at,
-        climbs: climbs.map(([grade, tries], i) =>
-          create(pb.ClimbSchema, {
-            id: `v${i}`,
-            at,
-            grade: gradeOf(GradeSystem.V, grade),
-            tries,
-          }),
-        ),
-      }),
-    );
+    ]);
     const cols = columnsOf(v, nov, ALL, GradeSystem.V);
     expect(cols.groups).toEqual(['V2', 'V3', 'V4', 'V5', 'V6']);
     expect(cols.columns[1].counts).toEqual([1, 1, 2, 2, 1]);

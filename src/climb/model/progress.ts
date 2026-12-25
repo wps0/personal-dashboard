@@ -7,7 +7,14 @@
 import {timestampMs} from '@bufbuild/protobuf/wkt';
 import {CLIMB_COLUMN_GROUPS, CLIMB_MAX_WEEKS, CLIMB_TOP_N} from '../../config';
 import type {Climb, ClimbData, GradeSystem, Session} from './data';
-import {addDays, daysBetween, isoDate, monthName, shortDate} from './dates';
+import {
+  addDays,
+  datesText,
+  daysBetween,
+  isoDate,
+  monthName,
+  shortDate,
+} from './dates';
 import {levelOf, scale} from './grades';
 import {rank} from './sessions';
 import {dayOf} from './sessions';
@@ -182,6 +189,11 @@ function countByRank(climbs: readonly Climb[], system: GradeSystem) {
   return m;
 }
 
+/** A row of "Climbs by grade", with how many of its climbs were flashed. */
+export interface PeriodRow extends GradeRow {
+  flashed: number;
+}
+
 /** Climbs by grade in the period (now) and the comparison (past), hardest first. */
 export function byGrade(
   data: ClimbData,
@@ -189,15 +201,19 @@ export function byGrade(
   compared: Period | null,
   filter: Filter,
   system: GradeSystem,
-): GradeRow[] {
-  const now = countByRank(
-    climbsOfSessions(sessionsIn(data, period, filter)),
-    system,
-  );
+): PeriodRow[] {
+  const climbs = climbsOfSessions(sessionsIn(data, period, filter));
+  const now = countByRank(climbs, system);
   const past = compared
     ? countByRank(climbsOfSessions(sessionsIn(data, compared, filter)), system)
     : null;
-  return gradeRows(now, past, system);
+  const rows = gradeRows(now, past, system).map(r => ({...r, flashed: 0}));
+  const flashed = climbs.filter(c => c.tries <= 1);
+  // V4+ is in V4's row; "V1 and below", last, has no rank and takes the rest.
+  const base = rows.map(r => scale(system).indexOf(r.label));
+  for (const r of ranks(flashed, system))
+    rows[base.findIndex(b => r >= b)].flashed++;
+  return rows;
 }
 
 /**
@@ -242,6 +258,8 @@ export interface Bucket {
   from: string;
   to: string;
   label: string;
+  /** In full, only the days in the period: "8 to 14 Dec", "December 2026". */
+  dates: string;
 }
 
 /** The weeks of a period, or its months when there are too many weeks. */
@@ -258,6 +276,10 @@ export function bucketsOf(period: Period): Bucket[] {
         from: start,
         to: end,
         label: shortDate(start).replace(/^\w+ /, ''),
+        dates: datesText(
+          start < period.from ? period.from : start,
+          end > period.to ? period.to : end,
+        ),
       });
       start = addDays(start, 7);
     }
@@ -270,6 +292,7 @@ export function bucketsOf(period: Period): Bucket[] {
       from: `${month}-01`,
       to: `${month}-31`,
       label: `${monthName(m - 1).slice(0, 3)}${m === 1 ? ` ${y}` : ''}`,
+      dates: `${monthName(m - 1)} ${y}`,
     });
     [y, m] = m === 12 ? [y + 1, 1] : [y, m + 1];
   }
@@ -279,7 +302,7 @@ export function bucketsOf(period: Period): Bucket[] {
 export interface Columns {
   /** The grade groups, easiest first: "≤5", "5+", …, "6B+ ↑". */
   groups: string[];
-  columns: {label: string; counts: number[]}[];
+  columns: {label: string; dates: string; counts: number[]}[];
 }
 
 /**
@@ -314,9 +337,16 @@ export function columnsOf(
     const inside = sessions.filter(s => dayOf(s) >= b.from && dayOf(s) <= b.to);
     for (const r of levels(climbsOfSessions(inside)))
       counts[Math.max(0, Math.min(n - 1, r - lo))]++;
-    return {label: b.label, counts};
+    return {label: b.label, dates: b.dates, counts};
   });
   return {groups, columns};
+}
+
+export interface TrendPoint {
+  label: string;
+  dates: string;
+  typical: number | null;
+  top: number | null;
 }
 
 /** Per bucket: the typical (median) grade and the top-N average, as ranks; null with no climbs. */
@@ -325,11 +355,16 @@ export function trendOf(
   period: Period,
   filter: Filter,
   system: GradeSystem,
-): {label: string; typical: number | null; top: number | null}[] {
+): TrendPoint[] {
   const sessions = sessionsIn(data, period, filter);
   return bucketsOf(period).map(b => {
     const inside = sessions.filter(s => dayOf(s) >= b.from && dayOf(s) <= b.to);
     const rs = ranks(climbsOfSessions(inside), system);
-    return {label: b.label, typical: median(rs), top: topAverage(rs)};
+    return {
+      label: b.label,
+      dates: b.dates,
+      typical: median(rs),
+      top: topAverage(rs),
+    };
   });
 }

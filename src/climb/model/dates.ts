@@ -68,6 +68,14 @@ export function shortDate(date: string): string {
   return `${DAYS[day]} ${d} ${MONTHS[m - 1]}`;
 }
 
+/** Both dates included: "8 to 14 Dec", "29 Nov to 5 Dec", or "8 Dec" for one day. */
+export function datesText(from: string, to: string): string {
+  const day = (d: string) => shortDate(d).replace(/^\w+ /, '');
+  if (from === to) return day(from);
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${sameMonth ? Number(from.slice(8)) : day(from)} to ${day(to)}`;
+}
+
 /** "Nov 2026"'s month name: "November". */
 export function monthName(month: number): string {
   return [
