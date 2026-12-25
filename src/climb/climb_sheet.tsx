@@ -3,7 +3,7 @@
 import {Minus, Plus, Trash2} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {type Climb, type GradeSystem, type Place} from './model/data';
-import {gradeOf, labelOf} from './model/grades';
+import {gradeOf, labelOf, scale} from './model/grades';
 import {deleteClimb, timeOf, updateClimb} from './model/sessions';
 import {change} from './store';
 import {Swatch} from './ui';
@@ -18,7 +18,8 @@ export function ClimbSheet({
 }: {
   climb: Climb;
   place: Place | undefined;
-  grades: string[];
+  /** The logging buttons' grades; More offers the rest of the scale. */
+  grades: readonly string[];
   system: GradeSystem;
   onClose(): void;
 }) {
@@ -28,8 +29,10 @@ export function ClimbSheet({
   const [colourId, setColourId] = useState(climb.colourId);
   const [name, setName] = useState(climb.name ?? '');
   const [comment, setComment] = useState(climb.comment ?? '');
+  const [more, setMore] = useState(false);
+  const listed = more ? scale(system) : grades;
   // The climb's own grade stays offered, should it be outside the buttons.
-  const offered = grades.includes(logged) ? grades : [logged, ...grades];
+  const offered = listed.includes(logged) ? listed : [logged, ...listed];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -59,7 +62,7 @@ export function ClimbSheet({
       <div
         role="dialog"
         aria-label={`Climb at ${timeOf(climb.at)}`}
-        className="rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl"
+        className="max-h-full overflow-y-auto rounded-t-[28px] bg-panel px-4 pt-3 pb-5 shadow-2xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
         <div className="mb-3 flex items-center">
@@ -90,6 +93,15 @@ export function ClimbSheet({
               {g}
             </button>
           ))}
+          {!more && grades.length < scale(system).length && (
+            <button
+              type="button"
+              onClick={() => setMore(true)}
+              className="h-10 rounded-xl text-[14px] font-medium text-accent"
+            >
+              More
+            </button>
+          )}
         </div>
         <div className="mt-4 flex items-center gap-3">
           <span className="flex-1 text-[12px] text-dim">
