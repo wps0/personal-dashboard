@@ -174,7 +174,8 @@ What climbers and coaches track to see progress:
   tries than before.
 - **Climbs per week, by grade:** stacked columns, easy at the bottom in
   light blue, hard at the top in dark blue. A darker top over the weeks
-  means harder climbs.
+  means harder climbs. V4+ counts as V4 here and in tries to top, so the
+  hardest grades each keep a colour.
 - **Grades, week by week:** two lines on the grade scale, the average of
   your 5 hardest and your typical climb. A week without climbing is a gap,
   not a zero.
