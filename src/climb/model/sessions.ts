@@ -21,7 +21,7 @@ import {
   type GradeSystem,
   type Session,
 } from './data';
-import {daysBetween, hhmm, isoDate} from './dates';
+import {addDays, atTime, daysBetween, hhmm, isoDate} from './dates';
 import {rankOf, scale} from './grades';
 
 /** The last of `list` that `test` accepts. */
@@ -226,6 +226,29 @@ export function updateClimb(
 
 export function deleteClimb(data: ClimbData, id: string): ClimbData {
   return withClimb(data, id, () => null);
+}
+
+/**
+ * The day of a time typed for a climb, now at `at`: the one that puts it in
+ * its session, which may run past midnight, or else nearest to it.
+ */
+export function dayOfTime(
+  session: Session,
+  at: Date,
+  time: string,
+  now = new Date(),
+): string {
+  const start = startMs(session);
+  const end = session.end ? timestampMs(session.end) : now.getTime();
+  const outside = (day: string) => {
+    const t = atTime(day, time)?.getTime() ?? start;
+    return Math.max(start - t, t - end, 0);
+  };
+  const day = isoDate(at);
+  let best = day;
+  for (const d of [addDays(day, -1), addDays(day, 1)])
+    if (outside(d) < outside(best)) best = d;
+  return best;
 }
 
 /** A session's climbs, the latest logged first. */

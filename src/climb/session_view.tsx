@@ -150,6 +150,7 @@ export function SessionView() {
       {editingClimb && (
         <ClimbSheet
           climb={editingClimb}
+          session={session}
           place={place}
           grades={grades}
           system={system}
