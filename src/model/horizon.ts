@@ -336,7 +336,7 @@ export function planSummary(
   const later = over.slice(run.length);
   const also =
     later.length === 0
-      ? 'After that, everything fits.'
+      ? ''
       : later.length === 1
         ? `The week of ${shortDate(later[0].start)} is too full as well, by ${hours(later[0].over)}.`
         : `${later.length} later weeks are too full as well.`;
@@ -356,6 +356,6 @@ export function planSummary(
   const even = run.every(w => hours(w.capacity!) === room);
   return {
     main: `${when} your plans need ${hours(total(w => w.need) / run.length)} a week. Your capacity is ${room}${even ? '' : ' on average'}.`,
-    rest: `That’s ${hours(total(w => w.over))} over in all. ${also}`,
+    rest: `That’s ${hours(total(w => w.over))} over in all. ${also}`.trim(),
   };
 }
