@@ -111,6 +111,14 @@ export const HOME_HOUR_PX = 44;
 export const DRAG_SCROLL_ZONE_PX = 40;
 /** How fast at the very edge, in pixels per second: about five hours. */
 export const DRAG_SCROLL_PX_PER_S = 240;
+/**
+ * Held below the hours, a dragged end goes on past midnight: after the first
+ * (ms), by 15 minutes every second one (ms).
+ */
+export const DRAG_PAST_MIDNIGHT_DELAY_MS = 500;
+export const DRAG_PAST_MIDNIGHT_STEP_MS = 150;
+/** The longest event past midnight (h) made by dragging into another day's column. */
+export const DRAG_OVERNIGHT_MAX_H = 18;
 /** Items per day in the all-day row while it's collapsed. */
 export const ALL_DAY_COLLAPSED_ITEMS = 2;
 /** Entries a month view cell shows before "N more". */

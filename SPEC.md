@@ -431,6 +431,12 @@ and details, as tabs in the side panel.
     it, the ones at midnight included: an event's evening bottom dragged up
     ends it that evening, its morning bottom dragged up to midnight ends it
     at 00:00, and reserved time's top edges move its start the same way.
+    Selecting time and dragging an edge also work across midnight: hold the
+    pointer below the hours and the end goes on past 24:00 a quarter of an
+    hour at a time (`DRAG_PAST_MIDNIGHT_*`), or drag into the next day's
+    column (or the day before's). A column that would make the event a day
+    or longer (over 18 h for a new one) is ignored, so drifting sideways
+    changes nothing.
     Clicking either piece opens the card beside it.
     Time planned for a task stays within its day: on the Time block and Task
     tabs such a time ends at midnight.
@@ -457,9 +463,9 @@ and details, as tabs in the side panel.
     The block is that session, so moving, resizing or deleting it changes
     the task's plan; there's no separate event to keep in sync.
   - Drag blocks to move them, and drag a block's bottom edge to resize it.
-    A block lands where its preview is. Close to the top or bottom of the
-    hours, the grid scrolls, at most about five hours a second
-    (`DRAG_SCROLL_*` in `src/config.ts`).
+    A block lands where its preview is. While dragging or selecting close
+    to the top or bottom of the hours, the grid scrolls, at most about five
+    hours a second (`DRAG_SCROLL_*` in `src/config.ts`).
     With a finger, a block (or a week journal row) drags after a long press
     (250 ms, `TOUCH_DRAG_DELAY_MS`); a swipe that starts on it scrolls, as
     it would anywhere else. The mouse drags after 5 px.
