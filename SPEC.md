@@ -781,7 +781,10 @@ each project is due.
   words.
 - **Areas** can be left out of the hours, and of the capacity (kept on this
   device); their rows are dimmed.
-- **A week** (`#/plan/<monday>`) opens in a panel: what's due, the hours by
+- **The sidebar** shows a week, the first one until another is clicked, so
+  opening one never moves the plan. The ☰ hides it (kept on this device);
+  then, and below 1280px, a clicked week opens over the plan.
+- **A week** (`#/plan/<monday>`) opens in it: what's due, the hours by
   project, and a link to the Week page. If it's over capacity, also what can
   wait: up to 3 projects with nothing due within 5 weeks after it, and the
   hours the week gains if they start a week later. One click does that.

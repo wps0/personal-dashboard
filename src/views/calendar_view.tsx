@@ -33,7 +33,7 @@ import {TasksSignIn} from '../components/tasks_sign_in';
 import {useStore} from '../store';
 import {nextHourDraft, useUi} from '../ui';
 import {useNavTarget} from '../keyboard';
-import {useMediaQuery, useToday, useWeekStart} from '../hooks';
+import {useMediaQuery, useToday, useWeekStart, useSidebarShown} from '../hooks';
 import {unreachable} from '../unreachable';
 
 const VIEW_OPTIONS = [
@@ -95,17 +95,6 @@ function title(
     : `${fmt(a, true)} – ${fmt(b, true)}`;
 }
 
-/** Whether the sidebar is hidden on wide screens; per device, like the theme. */
-const SIDEBAR_KEY = 'personal-dashboard/calendar-sidebar';
-
-function readSidebarShown(): boolean {
-  try {
-    return localStorage.getItem(SIDEBAR_KEY) !== 'hidden';
-  } catch {
-    return true;
-  }
-}
-
 /**
  * The sidebar's ☰: on wide screens it shows or hides the sidebar beside the
  * calendar (remembered on this device); narrower, the sidebar opens over the
@@ -118,7 +107,7 @@ function useSidebar(): {
   close(): void;
 } {
   const wide = useMediaQuery('(min-width: 1024px)');
-  const [shown, setShown] = useState(readSidebarShown);
+  const [shown, toggleShown] = useSidebarShown('calendar');
   const [over, setOver] = useState(false);
   const open = wide ? shown : over;
   useEffect(() => {
@@ -135,16 +124,7 @@ function useSidebar(): {
   return {
     wide,
     open,
-    toggle: () => {
-      if (!wide) return setOver(o => !o);
-      setShown(!shown);
-      try {
-        if (shown) localStorage.setItem(SIDEBAR_KEY, 'hidden');
-        else localStorage.removeItem(SIDEBAR_KEY);
-      } catch {
-        // Storage blocked: the choice just won't outlive the tab.
-      }
-    },
+    toggle: () => (wide ? toggleShown() : setOver(o => !o)),
     close: () => setOver(false),
   };
 }
