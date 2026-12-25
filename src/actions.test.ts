@@ -443,6 +443,18 @@ describe('the work log', () => {
     expect(log()).toEqual([]);
   });
 
+  it('logs planned work past midnight on the day it starts', () => {
+    addReserved({
+      date: '2026-10-12',
+      start: '22:00',
+      end: '02:00',
+      title: 'Work',
+    });
+    expect(logAsPlanned('2026-10-12')).toBe(1);
+    expect(log()).toEqual(['2026-10-12 22:00–02:00']);
+    expect(logAsPlanned('2026-10-13')).toBe(0);
+  });
+
   it('logs, changes and removes stretches, with undo', () => {
     logWork('2026-10-12', '08:30', '12:00');
     const [s] = useStore.getState().data.workLog;

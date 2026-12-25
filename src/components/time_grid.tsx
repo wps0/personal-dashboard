@@ -83,7 +83,7 @@ import {
   type Item,
   type WorkSpan,
 } from '../model/types';
-import {isHoursOnly, spansOn} from '../model/work';
+import {stretchesOn} from '../model/work';
 import {href} from '../router';
 import {eventStyle} from '../event_colors';
 import {useStore} from '../store';
@@ -644,7 +644,7 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
                 events={day.events.length ? day.events : EMPTY}
                 reserved={pieces.get(d)!.filter(p => isReserved(p.event))}
                 // Hours logged alone have no time of day to draw.
-                worked={spansOn(workLog, d).filter(s => !isHoursOnly(s))}
+                worked={stretchesOn(workLog, d)}
                 google={googleByDay.get(d)!.timed}
                 hourHeight={hourHeight}
                 lookups={lookups}
@@ -950,7 +950,7 @@ interface ColumnProps {
   timed: Allocation[];
   events: EventPiece[];
   reserved: EventPiece[];
-  /** The stretches logged as worked this day. */
+  /** The stretches logged as worked that are on this day. */
   worked: WorkSpan[];
   /** Read-only Google events for this day. */
   google: GEvent[];
@@ -1064,7 +1064,7 @@ const Column = memo(function Column({
         <ReservedBlock key={pieceKey(r)} piece={r} hourHeight={hourHeight} />
       ))}
       {worked.map(w => (
-        <WorkedBlock key={w.id} span={w} hourHeight={hourHeight} />
+        <WorkedBlock key={w.id} span={w} date={date} hourHeight={hourHeight} />
       ))}
       {events.map(p => (
         <EventBlock
@@ -1106,13 +1106,20 @@ const Column = memo(function Column({
  * edge (in the gutter events leave): planned work is the hatched reserved
  * time, worked time is solid. See-through, like reserved time, so clicks
  * still create events; its label (bottom right, opposite the reserved
- * block's) opens its week on the Work page.
+ * block's) opens its week on the Work page. One past midnight is on both days.
  */
-function WorkedBlock({span, hourHeight}: {span: WorkSpan; hourHeight: number}) {
-  const start = toMinutes(span.start);
-  const end = toMinutes(span.end);
+function WorkedBlock({
+  span,
+  date,
+  hourHeight,
+}: {
+  span: WorkSpan;
+  date: ISODate;
+  hourHeight: number;
+}) {
+  const {start, end} = piecesOf(span).find(p => p.date === date)!;
   const height = ((end - start) / 60) * hourHeight;
-  const label = `Worked ${span.start} – ${span.end}`;
+  const label = `Worked ${timesLabel(span)}`;
   return (
     <div
       className="pointer-events-none absolute right-0 left-0 border-l-2 border-accent bg-accent/10"

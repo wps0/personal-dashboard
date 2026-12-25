@@ -41,7 +41,7 @@ Area            e.g. University, Work, Personal, Side projects
          └─ Allocation[]   { date, start?, plannedHours, done, actualHours, forWeek? }
 
 CalendarEvent   { kind (event | reserved), date, start, end, title, notes, recurrence?, skippedDates[], seriesId?, seriesDate? }   local in v1; Google Calendar in v2
-WorkSpan        { date, start, end, note?, hours? }   the work log: time actually worked; hours alone (start and end empty) when logged without a time slot
+WorkSpan        { date, start, end, note?, hours? }   the work log: time actually worked (an end before the start is the next day); hours alone (start and end empty) when logged without a time slot
 ```
 
 - **Groups.** A project's items can be put in named groups, one level deep
@@ -710,6 +710,7 @@ The plan is reserved time named as work: reserved events with that label
 (Work by default; Settings → Work log). The work log records what was actually worked, synced like everything else, in
 two ways that can be mixed on a day: a **time slot** (start – end), or **hours alone** ("8h", no time of day). Hours alone
 count in the day's, week's and month's totals like a time slot of that length, but they aren't drawn on the calendar.
+Work past midnight, planned or logged (22:00 – 02:00), counts whole on the day it starts.
 
 - **The Work page**, a tab of its own (key 5), is one scrolling list of
   weeks, starting on the day set in Settings → Calendar (like the calendar;
@@ -727,7 +728,7 @@ count in the day's, week's and month's totals like a time slot of that length, b
   planned** (its planned work, in one step; not on later days, which haven't
   happened). A day with nothing logged shows its planned hours instead of a
   total, after a hatched swatch. **+ time slot** adds one after the last
-  one, or the planned work, or 09:00–17:00. **+ hours** adds hours alone:
+  one (before the first, if the last ends at midnight or later), or the planned work, or 09:00–17:00. **+ hours** adds hours alone:
   the day's planned hours, or 8h, or 1h beside other entries, with the
   field focused to type over it.
 - **Planned hours** are the planned work of the days with nothing logged
@@ -757,7 +758,8 @@ count in the day's, week's and month's totals like a time slot of that length, b
   move. One undo step, with a toast.
 - **On the calendar** (and Home's day), each time slot logged is tinted in
   the accent colour with a solid left edge, over the hatched reserved time
-  it was planned in: planned is hatched, worked is solid. It's
+  it was planned in: planned is hatched, worked is solid. One past
+  midnight is drawn on both days. It's
   see-through, so clicks still create events, and its "Worked" label
   (bottom right) opens its week on the Work page. Hours logged alone have
   no time of day, so they aren't drawn.
