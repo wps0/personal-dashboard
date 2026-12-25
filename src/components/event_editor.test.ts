@@ -44,24 +44,35 @@ describe('the create card', () => {
     expect(data().allocations[1].plannedHours).toBe(2);
   });
 
-  it('ends reserved time past midnight at midnight once it’s something else', () => {
+  it('ends a time past midnight at midnight once it’s planned for a task', () => {
     const sleep: Draft = {
       ...DRAFT,
       mode: 'reserved',
       start: '23:00',
       end: '07:00',
     };
-    for (const mode of ['event', 'block', 'task'] as const)
+    for (const mode of ['block', 'task'] as const)
       expect(switchMode(sleep, mode).end).toBe('23:59');
+    expect(switchMode(sleep, 'event').end).toBeUndefined();
     expect(switchMode({...sleep, end: '23:30'}, 'task').end).toBeUndefined();
 
     saveDraft({...sleep, ...switchMode(sleep, 'task')});
     expect(data().allocations[0].plannedHours).toBe(1);
   });
+
+  it('saves an event past midnight on the day it starts', () => {
+    const party: Draft = {...DRAFT, mode: 'event', end: '02:00'};
+    expect(saveDraft(party)).toBe(true);
+    expect(data().events[0]).toMatchObject({
+      date: '2026-10-14',
+      start: '22:00',
+      end: '02:00',
+    });
+  });
 });
 
 describe('an event’s card', () => {
-  it('keeps reserved time past midnight from becoming an event', () => {
+  it('lets time past midnight be an event or reserved, not planned for a task', () => {
     const e = (end: string) =>
       create(pb.CalendarEventSchema, {
         id: 'e1',
@@ -70,7 +81,10 @@ describe('an event’s card', () => {
         end,
         kind: pb.EventKind.RESERVED,
       }) as CalendarEvent;
-    expect(cantBecome(e('07:00'), 'event')).toMatch(/past midnight/);
-    expect(cantBecome(e('23:59'), 'event')).toBeUndefined();
+    expect(cantBecome(e('07:00'), 'event')).toBeUndefined();
+    expect(cantBecome(e('07:00'), 'reserved')).toBeUndefined();
+    expect(cantBecome(e('07:00'), 'block')).toMatch(/past midnight/);
+    expect(cantBecome(e('07:00'), 'task')).toMatch(/past midnight/);
+    expect(cantBecome(e('23:59'), 'task')).toBeUndefined();
   });
 });

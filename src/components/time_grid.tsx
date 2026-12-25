@@ -47,15 +47,19 @@ import {dayName} from '../model/dates';
 import {isPick, onDays} from '../model/picks';
 import {eventsByDay, shownEvent} from '../model/recurrence';
 import {
+  datesOf,
   edgeLimits,
-  isReserved,
-  movedReserved,
-  reservedByDay,
-  reservedLength,
-  resizedReserved,
-  type ReservedSpan,
-  type ReservedTimes,
-} from '../model/reserved';
+  eventLength,
+  movedPiece,
+  piecesByDay,
+  piecesOf,
+  resizedPiece,
+  timesFrom,
+  type DayPiece,
+  type EventPiece,
+  type EventTimes,
+} from '../model/pieces';
+import {isReserved} from '../model/reserved';
 import {
   committedHours,
   defaultAllocationHours,
@@ -65,7 +69,6 @@ import {
 } from '../model/selectors';
 import {
   endLabel,
-  endMinutes,
   fromMinutes,
   layoutSpans,
   showEnd,
@@ -130,39 +133,70 @@ type Drag =
    * all-day row, which stays there; otherwise it's from beside the grid.
    */
   | {kind: 'item'; item: Item; remaining?: number; deadline?: boolean}
-  | {kind: 'event'; event: CalendarEvent}
-  | {kind: 'reserved'; span: ReservedSpan};
+  /** An event: a piece of it in the hours, or its chip in the all-day row. */
+  | {kind: 'event'; event: CalendarEvent; piece?: EventPiece}
+  | {kind: 'reserved'; event: CalendarEvent; piece: EventPiece};
 
 const EMPTY: never[] = [];
+
+/** Where a dragged block would land: at minute `at` of `date`. */
+interface Landing {
+  date: ISODate;
+  at: number;
+  /** What it covers: an event past midnight is in two days' columns. */
+  pieces: DayPiece[];
+  /** Its times, for the preview's label. */
+  start: string;
+  end: string;
+}
 
 /**
  * Where a block being dragged over a day column would land. Kept outside React
  * state so pointer moves re-render only the preview, not the grid.
  */
-const useDropPreview = create<{
-  drag: Drag | null;
-  date: ISODate | null;
-  start: number;
-}>(() => ({drag: null, date: null, start: 0}));
-const NO_PREVIEW = {drag: null, date: null, start: 0};
+const useDropPreview = create<{drag: Drag | null; landing: Landing | null}>(
+  () => ({drag: null, landing: null}),
+);
+const NO_PREVIEW = {drag: null, landing: null};
 const DAY_MIN = 24 * 60;
 
-/**
- * A dragged block's length in minutes; an all-day event becomes an hour. An
- * event's end of 23:59 means midnight, so moving it keeps whole quarter hours.
- */
+/** A dragged block's length in minutes; an all-day event becomes an hour. */
 function dragLength(drag: Drag): number {
   if (drag.kind === 'alloc') return Math.round(hoursOnDay(drag.alloc) * 60);
   if (drag.kind === 'item')
     return Math.round(defaultAllocationHours(drag.remaining) * 60);
-  if (drag.kind === 'reserved') {
-    // The whole event, or the part after midnight when that's what's held.
-    const {start, end, tail, event} = drag.span;
-    return tail ? end - start : reservedLength(event);
+  return drag.piece ? eventLength(drag.event) : 60;
+}
+
+/** An event dropped at minute `at` of `date`: the whole of it moves with the piece held. */
+function droppedTimes(
+  drag: Extract<Drag, {event: CalendarEvent}>,
+  date: ISODate,
+  at: number,
+): EventTimes {
+  return drag.piece
+    ? movedPiece(drag.piece, date, at)
+    : timesFrom(date, at, dragLength(drag));
+}
+
+function landingOf(drag: Drag, date: ISODate, at: number): Landing {
+  if ('event' in drag) {
+    const times = droppedTimes(drag, date, at);
+    return {...times, date, at, pieces: piecesOf(times)};
   }
-  const {allDay, start, end} = drag.event;
-  if (allDay) return 60;
-  return endMinutes(end) - toMinutes(start);
+  const end = at + dragLength(drag);
+  return {
+    date,
+    at,
+    pieces: [{date, start: at, end, wraps: false, tail: false}],
+    start: fromMinutes(at),
+    end: fromMinutes(end),
+  };
+}
+
+/** "22:00 – 02:00" */
+function timesLabel({start, end}: Pick<EventTimes, 'start' | 'end'>): string {
+  return `${start} – ${showEnd(end)}`;
 }
 
 function clientY(e: Event | null): number {
@@ -231,20 +265,20 @@ export function TimeGridDnd({
     if (!col) return null;
     const top =
       pointerY.current - grab.current - col.getBoundingClientRect().top;
-    // Reserved time may run past midnight; anything else stays in its day.
+    // An event may run past midnight; a task's time stays in its day.
     const latest =
-      drag.kind === 'reserved'
+      'event' in drag
         ? DAY_MIN - 15
         : Math.floor((DAY_MIN - dragLength(drag)) / 15) * 15;
     return Math.max(0, Math.min(latest, snap((top / hourHeight) * 60)));
   };
   const updatePreview = () => {
     const [zone, date] = over.current?.split('|') ?? [];
-    const drag = useDropPreview.getState().drag;
-    const start = zone === 'col' && drag ? dropStart(date, drag) : null;
-    useDropPreview.setState(
-      start === null ? {date: null, start: 0} : {date, start},
-    );
+    const {drag, landing} = useDropPreview.getState();
+    const at = zone === 'col' && drag ? dropStart(date, drag) : null;
+    if (!drag || at === null) useDropPreview.setState({landing: null});
+    else if (landing?.date !== date || landing.at !== at)
+      useDropPreview.setState({landing: landingOf(drag, date, at)});
   };
 
   const trackOver = (e: DragOverEvent | DragMoveEvent) => {
@@ -342,17 +376,14 @@ export function TimeGridDnd({
       // Only that day, like any repeating event dragged on the calendar. The
       // whole event moves, past midnight if that's where it goes.
       updateEvent(
-        drag.span.key,
-        movedReserved(drag.span, date, start),
+        drag.event.id,
+        droppedTimes(drag, date, start),
         'Reserved time moved',
       );
     } else {
-      // Ending at midnight is stored as 23:59.
       updateEvent(drag.event.id, {
-        date,
+        ...droppedTimes(drag, date, start),
         allDay: false,
-        start: fromMinutes(start),
-        end: fromMinutes(Math.min(start + dragLength(drag), DAY_MIN - 1)),
       });
     }
   };
@@ -387,7 +418,7 @@ export function TimeGridDnd({
 interface DayData {
   timed: Allocation[];
   untimed: Allocation[];
-  events: CalendarEvent[];
+  events: EventPiece[];
   allDay: CalendarEvent[];
 }
 
@@ -405,7 +436,7 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
   const openEventId = useUi(s => s.openEventId);
   const eventElsewhere = useStore(s => {
     const e = openEventId && shownEvent(s.data.events, openEventId);
-    return !!e && !days.includes(e.date);
+    return !!e && !datesOf(e).some(d => days.includes(d));
   });
   const lookups = useLookups();
   const capacities = useCapacities(days);
@@ -416,7 +447,7 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
     scrollRef.current?.scrollTo({top: scrollToHour * hourHeight});
   }, [scrollToHour, hourHeight]);
 
-  const reserved = useMemo(() => reservedByDay(events, days), [events, days]);
+  const pieces = useMemo(() => piecesByDay(events, days), [events, days]);
 
   const google = useGoogleEvents(days);
   const googleTasks = useGoogleTasks(days);
@@ -462,13 +493,15 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
     for (const a of allocations)
       if (want.has(a.date) && visibleAlloc(a))
         (a.start ? m.get(a.date)!.timed : m.get(a.date)!.untimed).push(a);
-    if (showEvents)
-      for (const [d, list] of eventsByDay(events, days))
-        for (const e of list)
-          if (!isReserved(e))
-            (e.allDay ? m.get(d)!.allDay : m.get(d)!.events).push(e);
+    if (showEvents) {
+      for (const [d, list] of pieces)
+        m.get(d)!.events = list.filter(p => !isReserved(p.event));
+      const allDay = events.filter(e => e.allDay);
+      for (const [d, list] of eventsByDay(allDay, days))
+        m.get(d)!.allDay = list;
+    }
     return m;
-  }, [allocations, events, days, hidden, lookups]);
+  }, [allocations, events, pieces, days, hidden, lookups]);
   const due = useMemo(
     () => dueByDay(days, {items, projects}, hidden),
     [days, items, projects, hidden],
@@ -609,7 +642,7 @@ function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
                 isToday={d === today}
                 timed={day.timed.length ? day.timed : EMPTY}
                 events={day.events.length ? day.events : EMPTY}
-                reserved={reserved.get(d)!}
+                reserved={pieces.get(d)!.filter(p => isReserved(p.event))}
                 // Hours logged alone have no time of day to draw.
                 worked={spansOn(workLog, d).filter(s => !isHoursOnly(s))}
                 google={googleByDay.get(d)!.timed}
@@ -915,8 +948,8 @@ interface ColumnProps {
   date: ISODate;
   isToday: boolean;
   timed: Allocation[];
-  events: CalendarEvent[];
-  reserved: ReservedSpan[];
+  events: EventPiece[];
+  reserved: EventPiece[];
   /** The stretches logged as worked this day. */
   worked: WorkSpan[];
   /** Read-only Google events for this day. */
@@ -940,7 +973,10 @@ const Column = memo(function Column({
 }: ColumnProps) {
   const {setNodeRef, isOver} = useDroppable({id: `col|${date}`});
   const hasDraft = useUi(
-    s => !!s.draft && !s.draft.allDay && s.draft.date === date,
+    s =>
+      !!s.draft &&
+      !s.draft.allDay &&
+      piecesOf(s.draft).some(p => p.date === date),
   );
   // Slot selection in progress: anchor/current minutes, and whether the pointer moved enough to count as a drag.
   const [sel, setSel] = useState<{
@@ -960,10 +996,12 @@ const Column = memo(function Column({
           start: e.startMin,
           end: shownEndMin(e),
         })),
-        ...events.map(e => ({
-          id: e.id,
-          start: toMinutes(e.start),
-          end: toMinutes(e.end),
+        // With all of an event past midnight, so both its pieces get the
+        // same side.
+        ...events.map(({key, event, start, end, wraps, tail}) => ({
+          id: key,
+          start: tail ? end - eventLength(event) : start,
+          end: wraps && !tail ? start + eventLength(event) : end,
         })),
         ...timed.map(a => ({
           id: a.id,
@@ -1007,9 +1045,9 @@ const Column = memo(function Column({
         const [lo, hi] = slotRange(sel.a, sel.b);
         const len = useStore.getState().data.settings.defaultEventMinutes;
         const step = len < 30 ? 15 : 30;
-        const start = Math.min(Math.floor(sel.a / step) * step, DAY_MIN - len);
+        const start = Math.min(Math.floor(sel.a / step) * step, DAY_MIN - step);
         const draft = sel.dragged
-          ? draftAt(date, lo, Math.min(hi, DAY_MIN - 1))
+          ? draftAt(date, lo, hi)
           : draftAt(date, start, start + len);
         useUi.getState().setDraft(draft);
       }}
@@ -1023,20 +1061,16 @@ const Column = memo(function Column({
       }}
     >
       {reserved.map(r => (
-        <ReservedBlock
-          key={`${blockKey(r.key)}@${r.start}`}
-          span={r}
-          hourHeight={hourHeight}
-        />
+        <ReservedBlock key={pieceKey(r)} piece={r} hourHeight={hourHeight} />
       ))}
       {worked.map(w => (
         <WorkedBlock key={w.id} span={w} hourHeight={hourHeight} />
       ))}
-      {events.map(e => (
+      {events.map(p => (
         <EventBlock
-          key={blockKey(e.id)}
-          event={e}
-          pos={layout.get(e.id)}
+          key={pieceKey(p)}
+          piece={p}
+          pos={layout.get(p.key)}
           hourHeight={hourHeight}
         />
       ))}
@@ -1060,7 +1094,7 @@ const Column = memo(function Column({
       {sel?.dragged && (
         <SelectionGhost from={sel.a} to={sel.b} hourHeight={hourHeight} />
       )}
-      {hasDraft && <DraftBlock hourHeight={hourHeight} />}
+      {hasDraft && <DraftBlock date={date} hourHeight={hourHeight} />}
       <DropPreview date={date} hourHeight={hourHeight} lookups={lookups} />
       {isToday && <NowLine hourHeight={hourHeight} />}
     </div>
@@ -1104,40 +1138,33 @@ function WorkedBlock({span, hourHeight}: {span: WorkSpan; hourHeight: number}) {
  * the block (to another day too), click it for its card; its top and bottom
  * edges resize it. On a repeating one, these change that day only. One past
  * midnight (sleep) is drawn in two pieces: either moves the whole of it, and
- * the edges at midnight move too (see model/reserved).
+ * the edges at midnight move too (see model/pieces).
  */
 const ReservedBlock = memo(function ReservedBlock({
-  span,
+  piece,
   hourHeight,
 }: {
-  span: ReservedSpan;
+  piece: EventPiece;
   hourHeight: number;
 }) {
-  // The part after midnight opens the card from the day it starts on.
-  const open = useUi(s => s.openEventId === span.key) && !span.tail;
+  const {key, event} = piece;
+  const open = useCardHere(piece);
+  const dragged = useDragged(key);
   const [anchor, beside] = useBeside(open);
-  const {attributes, listeners, setNodeRef, isDragging} = useDraggable({
-    id: `reserved:${span.key}:${span.start}`,
-    data: {kind: 'reserved', span} satisfies Drag,
+  const {attributes, listeners, setNodeRef} = useDraggable({
+    id: `reserved:${key}:${piece.start}`,
+    data: {kind: 'reserved', event, piece} satisfies Drag,
   });
-  const {preview, top, bottom} = useEdges(
-    span,
+  const {start, end, resizing, top, bottom} = useEdges(
+    piece,
     hourHeight,
-    edgeLimits(span),
-    (edge, at) =>
-      updateEvent(
-        span.key,
-        resizedReserved(span, edge, at),
-        'Reserved time resized',
-      ),
+    'Reserved time resized',
   );
-  const start = preview?.start ?? span.start;
-  const end = preview?.end ?? span.end;
-  const label = span.event.title || 'Reserved';
-  const openCard = () => useUi.getState().openEvent(span.key);
+  const label = event.title || 'Reserved';
+  const openCard = () => useUi.getState().openPiece(piece);
   return (
     <div
-      className={`reserved pointer-events-none absolute right-0 left-0 ${isDragging ? 'opacity-40' : ''}`}
+      className={`reserved pointer-events-none absolute right-0 left-0 ${dragged ? 'opacity-40' : ''}`}
       style={{
         top: (start / 60) * hourHeight,
         height: ((end - start) / 60) * hourHeight,
@@ -1158,29 +1185,24 @@ const ReservedBlock = memo(function ReservedBlock({
             {...attributes}
             {...listeners}
             data-block
-            aria-label={`${label}, reserved ${span.event.start} – ${span.event.end}`}
+            aria-label={`${label}, reserved ${timesLabel(event)}`}
             title="Reserved time: drag to move, drag its edges to resize (past midnight too), click to edit"
             onClick={() => !clicksSuppressed() && openCard()}
             onKeyDown={blockKeys({
               open: openCard,
-              remove: () => deleteEvent(span.event),
+              remove: () => deleteEvent(event),
             })}
             // Above events (which start at the left), so a meeting at the
             // start of the block doesn't cover it.
             className="block-interactive pointer-events-auto absolute top-1.5 right-1.5 z-[15] max-w-[calc(100%-0.75rem)] cursor-grab touch-none truncate rounded bg-panel/80 px-1 text-[10px] text-dim hover:bg-raised hover:text-fg"
           >
             {label}
-            {preview &&
-              ` · ${timesLabel(
-                preview.start !== span.start
-                  ? resizedReserved(span, 'start', preview.start)
-                  : resizedReserved(span, 'end', preview.end),
-              )}`}
+            {resizing && ` · ${timesLabel(resizing)}`}
           </button>
         </PopoverAnchor>
         {open && (
           <PopoverContent {...beside}>
-            <EventEditor eventId={span.key} />
+            <EventEditor eventId={key} />
           </PopoverContent>
         )}
       </Popover>
@@ -1193,29 +1215,33 @@ const ReservedBlock = memo(function ReservedBlock({
   );
 }, sameProps);
 
-/**
- * Dragging a reserved block's top or bottom edge, in 15-minute steps: the
- * new span while dragging, committed on release (if it changed).
- */
-/** "23:00 – 07:00": a reserved event's times as they'd be, for a preview. */
-function timesLabel({start, end}: ReservedTimes): string {
-  return `${start} – ${showEnd(end)}`;
+/** Tells an event's two pieces apart. */
+function pieceKey({key, tail}: EventPiece): string {
+  return blockKey(key) + (tail ? '@tail' : '');
 }
 
-/** The times of a reserved event dropped with this piece at `start` on `date`. */
-function reservedRange(span: ReservedSpan, date: ISODate, start: number) {
-  return timesLabel(movedReserved(span, date, start));
+/** Whether the card of the event is open beside this piece: the one clicked, if both are shown. */
+function useCardHere({key, both, tail}: EventPiece): boolean {
+  return useUi(s => s.openEventId === key && (!both || s.openTail === tail));
 }
 
-function useEdges(
-  span: {start: number; end: number},
-  hourHeight: number,
-  limits: Record<'start' | 'end', [number, number]>,
-  commit: (edge: 'start' | 'end', at: number) => void,
-) {
-  const [preview, setPreview] = useState<{start: number; end: number} | null>(
-    null,
+/** Whether the event is being dragged, by either of its pieces. */
+function useDragged(key: string): boolean {
+  return useDropPreview(
+    s => !!s.drag && 'event' in s.drag && s.drag.event.id === key,
   );
+}
+
+/**
+ * Dragging the top or bottom edge of an event's piece, in 15-minute steps:
+ * where it is while dragging, with the event's times then, committed on
+ * release (if it changed).
+ */
+function useEdges(piece: EventPiece, hourHeight: number, message: string) {
+  const [preview, setPreview] = useState<{
+    edge: 'start' | 'end';
+    at: number;
+  } | null>(null);
   const handle = (edge: 'start' | 'end') => ({
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.button !== 0) return;
@@ -1223,15 +1249,10 @@ function useEdges(
       const target = e.currentTarget;
       target.setPointerCapture(e.pointerId);
       const col = target.closest('[data-col]')!.getBoundingClientRect();
-      const [lo, hi] = limits[edge];
-      const at = (y: number) => {
-        const m = snap(((y - col.top) / hourHeight) * 60);
-        const to = Math.max(lo, Math.min(hi, m));
-        return edge === 'start'
-          ? {start: to, end: span.end}
-          : {start: span.start, end: to};
-      };
-      const move = (ev: PointerEvent) => setPreview(at(ev.clientY));
+      const [lo, hi] = edgeLimits(piece)[edge];
+      const at = (y: number) =>
+        Math.max(lo, Math.min(hi, snap(((y - col.top) / hourHeight) * 60)));
+      const move = (ev: PointerEvent) => setPreview({edge, at: at(ev.clientY)});
       const finish = (ev: PointerEvent | null) => {
         release();
         target.removeEventListener('pointermove', move);
@@ -1240,10 +1261,10 @@ function useEdges(
         target.removeEventListener('lostpointercapture', cancel);
         setPreview(null);
         suppressClicks();
-        if (!ev) return; // cancelled: keep the old span
+        if (!ev) return; // cancelled: keep the old times
         const next = at(ev.clientY);
-        if (next.start !== span.start || next.end !== span.end)
-          commit(edge, edge === 'start' ? next.start : next.end);
+        if (next !== piece[edge])
+          updateEvent(piece.key, resizedPiece(piece, edge, next), message);
       };
       const up = (ev: PointerEvent) => finish(ev);
       const cancel = () => finish(null);
@@ -1255,7 +1276,13 @@ function useEdges(
     },
     onClick: (e: ReactMouseEvent) => e.stopPropagation(),
   });
-  return {preview, top: handle('start'), bottom: handle('end')};
+  return {
+    start: preview?.edge === 'start' ? preview.at : piece.start,
+    end: preview?.edge === 'end' ? preview.at : piece.end,
+    resizing: preview && resizedPiece(piece, preview.edge, preview.at),
+    top: handle('start'),
+    bottom: handle('end'),
+  };
 }
 
 function SelectionGhost({
@@ -1283,32 +1310,38 @@ function SelectionGhost({
   );
 }
 
-/** The event being created, anchored to its quick-create card. */
-function DraftBlock({hourHeight}: {hourHeight: number}) {
+/**
+ * The event being created, anchored to its quick-create card: its piece on
+ * `date`. The card is by the day it starts on.
+ */
+function DraftBlock({date, hourHeight}: {date: ISODate; hourHeight: number}) {
   const draft = useUi(s => s.draft)!;
   const look = useDraftLook();
-  const start = toMinutes(draft.start);
-  const end = Math.max(start + 15, toMinutes(draft.end));
-  const height = Math.max(((end - start) / 60) * hourHeight, 14);
-  const [anchor, beside] = useBeside(true);
+  const piece = piecesOf(draft).find(p => p.date === date)!;
+  const height = Math.max(((piece.end - piece.start) / 60) * hourHeight, 14);
+  const [anchor, beside] = useBeside(!piece.tail);
+  const block = (
+    <div
+      className={`absolute right-1 left-0.5 z-20 animate-pop-in overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg transition-[top,height] duration-150 ${blockTextClass(height)} ${look.className} ${cutClass(piece)}`}
+      style={{
+        top: (piece.start / 60) * hourHeight,
+        height,
+        ...look.style,
+      }}
+    >
+      <BlockLabel
+        height={height}
+        title={look.title}
+        start={draft.start}
+        details={timesLabel(draft)}
+      />
+    </div>
+  );
+  if (piece.tail) return block;
   return (
     <Popover open onOpenChange={o => !o && useUi.getState().setDraft(null)}>
       <PopoverAnchor asChild ref={anchor}>
-        <div
-          className={`absolute right-1 left-0.5 z-20 animate-pop-in overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg transition-[top,height] duration-150 ${blockTextClass(height)} ${look.className}`}
-          style={{
-            top: (start / 60) * hourHeight,
-            height,
-            ...look.style,
-          }}
-        >
-          <BlockLabel
-            height={height}
-            title={look.title}
-            start={draft.start}
-            details={`${draft.start} – ${showEnd(draft.end)}`}
-          />
-        </div>
+        {block}
       </PopoverAnchor>
       <PopoverContent {...beside}>
         <DraftEditor />
@@ -1400,27 +1433,38 @@ function blockStyle(start: number, end: number, pos: Pos, hourHeight: number) {
   };
 }
 
+/** The square end of a piece at midnight, where its event goes on. */
+function cutClass({wraps, tail}: DayPiece): string {
+  if (!wraps) return '';
+  return tail ? 'rounded-t-none' : 'rounded-b-none';
+}
+
+/** An event's block; one past midnight has one on each day, moving together. */
 const EventBlock = memo(function EventBlock({
-  event,
+  piece,
   pos = {lane: 0, lanes: 1},
   hourHeight,
 }: {
-  event: CalendarEvent;
+  piece: EventPiece;
   pos?: Pos;
   hourHeight: number;
 }) {
-  const open = useUi(s => s.openEventId === event.id);
-  const {attributes, listeners, setNodeRef, isDragging} = useDraggable({
-    id: `event:${event.id}`,
-    data: {kind: 'event', event} satisfies Drag,
+  const {key, event} = piece;
+  const open = useUi(s => s.openEventId === key);
+  const cardHere = useCardHere(piece);
+  const dragged = useDragged(key);
+  const {attributes, listeners, setNodeRef} = useDraggable({
+    id: `event:${key}:${piece.start}`,
+    data: {kind: 'event', event, piece} satisfies Drag,
   });
-  const start = toMinutes(event.start);
-  const {previewEnd, handleProps} = useResize(start, hourHeight, end =>
-    updateEvent(event.id, {end: fromMinutes(end)}, 'Event resized'),
+  const {start, end, resizing, bottom} = useEdges(
+    piece,
+    hourHeight,
+    'Event resized',
   );
-  const end = previewEnd ?? endMinutes(event.end);
   const height = ((end - start) / 60) * hourHeight;
-  const [anchor, beside] = useBeside(open);
+  const [anchor, beside] = useBeside(cardHere);
+  const openCard = () => useUi.getState().openPiece(piece);
 
   return (
     <Popover
@@ -1434,15 +1478,13 @@ const EventBlock = memo(function EventBlock({
           {...listeners}
           data-block
           onKeyDown={blockKeys({
-            open: () => useUi.getState().openEvent(event.id),
+            open: openCard,
             remove: () => deleteEvent(event),
           })}
-          onClick={() =>
-            !clicksSuppressed() && useUi.getState().openEvent(event.id)
-          }
-          className={`block-interactive absolute z-10 cursor-pointer touch-manipulation overflow-hidden rounded-md px-1.5 text-[11px] ${blockTextClass(height)} ${
-            isDragging ? 'opacity-30' : ''
-          } ${open ? 'shadow-lg ring-2 ring-bg' : ''} ${previewEnd != null ? 'resizing' : ''}`}
+          onClick={() => !clicksSuppressed() && openCard()}
+          className={`block-interactive absolute z-10 cursor-pointer touch-manipulation overflow-hidden rounded-md px-1.5 text-[11px] ${blockTextClass(height)} ${cutClass(piece)} ${
+            dragged ? 'opacity-30' : ''
+          } ${open ? 'shadow-lg ring-2 ring-bg' : ''} ${resizing ? 'resizing' : ''}`}
           style={{
             ...blockStyle(start, end, pos, hourHeight),
             ...eventStyle(event.color),
@@ -1452,18 +1494,18 @@ const EventBlock = memo(function EventBlock({
             height={height}
             title={event.title}
             start={event.start}
-            details={`${event.start} – ${endLabel(end)}`}
+            details={timesLabel(resizing ?? event)}
           />
           <div
-            {...handleProps}
+            {...bottom}
             className="absolute right-0 bottom-0 left-0 cursor-ns-resize touch-none"
             style={{height: handleHeight(height)}}
           />
         </div>
       </PopoverAnchor>
-      {open && (
+      {cardHere && (
         <PopoverContent {...beside}>
-          <EventEditor eventId={event.id} />
+          <EventEditor eventId={key} />
         </PopoverContent>
       )}
     </Popover>
@@ -1553,10 +1595,14 @@ function DropPreview({
   hourHeight: number;
   lookups: Lookups;
 }) {
-  const start = useDropPreview(s => (s.date === date ? s.start : null));
+  const here = (p: DayPiece) => p.date === date;
+  const landing = useDropPreview(s =>
+    s.landing?.pieces.some(here) ? s.landing : null,
+  );
   const drag = useDropPreview(s => s.drag);
-  if (start === null || !drag) return null;
-  const end = Math.min(start + dragLength(drag), DAY_MIN - 1);
+  const piece = landing?.pieces.find(here);
+  if (!landing || !piece || !drag) return null;
+  const {start, end} = piece;
   const height = Math.max(((end - start) / 60) * hourHeight - 1, 14);
   if (drag.kind === 'reserved')
     return (
@@ -1565,8 +1611,7 @@ function DropPreview({
         className="reserved pointer-events-none absolute right-0 left-0 z-30 rounded-md px-1 pt-1.5 text-[10px] text-dim ring-2 ring-accent/60"
         style={{top: (start / 60) * hourHeight, height}}
       >
-        {drag.span.event.title || 'Reserved'} ·{' '}
-        {reservedRange(drag.span, date, start)}
+        {drag.event.title || 'Reserved'} · {timesLabel(landing)}
       </div>
     );
   const item =
@@ -1582,7 +1627,7 @@ function DropPreview({
       data-drop-preview
       className={`pointer-events-none absolute right-1 left-0.5 z-30 overflow-hidden rounded-md px-1.5 text-[11px] shadow-lg ring-2 ring-bg ${blockTextClass(height)} ${
         task ? 'border-l-4 text-strong' : ''
-      }`}
+      } ${cutClass(piece)}`}
       style={{
         top: (start / 60) * hourHeight,
         height,
@@ -1597,8 +1642,8 @@ function DropPreview({
       <BlockLabel
         height={height}
         title={title}
-        start={fromMinutes(start)}
-        details={`${fromMinutes(start)} – ${endLabel(end)}`}
+        start={landing.start}
+        details={timesLabel(landing)}
       />
     </div>
   );
@@ -1606,13 +1651,13 @@ function DropPreview({
 
 /** The floating copy under the pointer, shown when not over a day column (there the preview shows it). */
 function DragGhost({drag}: {drag: Drag}) {
-  const overColumn = useDropPreview(s => s.date !== null);
+  const overColumn = useDropPreview(s => s.landing !== null);
   const lookups = useLookups();
   if (overColumn) return null;
   if (drag.kind === 'reserved')
     return (
       <div className="reserved w-40 animate-lift cursor-grabbing truncate rounded-md border border-line px-1.5 py-0.5 text-[11px] text-dim shadow-xl">
-        {drag.span.event.title || 'Reserved'}
+        {drag.event.title || 'Reserved'}
       </div>
     );
   const item =

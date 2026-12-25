@@ -21,6 +21,7 @@ import {
   startOfWeek,
   type DayOfWeek,
 } from '../model/dates';
+import {datesOf} from '../model/pieces';
 import {shownEvent} from '../model/recurrence';
 import {calViewOf, type ISODate} from '../model/types';
 import {href, navigate, type CalView} from '../router';
@@ -189,7 +190,11 @@ export function CalendarView({
   );
   const followed = draftDate ?? openEventDate;
   const follow = useEffectEvent((d: ISODate) => {
-    if (!days.includes(d)) go(view, d);
+    const {events} = useStore.getState().data;
+    const event = openEventId && shownEvent(events, openEventId);
+    // An event past midnight may be here with its second day only.
+    const dates = event ? datesOf(event) : [d];
+    if (!dates.some(x => days.includes(x))) go(view, d);
   });
   useEffect(() => {
     if (followed) follow(followed);
