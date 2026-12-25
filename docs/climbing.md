@@ -380,7 +380,8 @@ them later is adding fields, which older versions keep.
 - **Sessions a week** (History): over the last 12 weeks, or since your first
   session if that's later.
 - **The comparison period:** by default the same length just before ("the
-  3 months before").
+  3 months before"). If that's all before your first session, as with "all
+  time", nothing is compared.
 - **A first:** a grade above every earlier climb of that kind (gym or
   board), or the most climbs of a grade, or the most flashes, in a session.
 

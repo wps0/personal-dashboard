@@ -28,6 +28,7 @@ import {
   numbersOf,
   periodText,
   presetPeriod,
+  sinceLogBegan,
   trendOf as gradeTrend,
   triesByGrade,
   type CompareWith,
@@ -80,7 +81,7 @@ export function ProgressView() {
   const system = systemOf(settingsOf(data));
   const grades = scale(system);
   const period = periodOf(view, data);
-  const compared = comparisonOf(period, view.compare);
+  const compared = sinceLogBegan(comparisonOf(period, view.compare), data);
   const filter: Filter = {placeId: view.placeId || undefined};
   const now = numbersOf(data, period, filter, system);
   const was = compared ? numbersOf(data, compared, filter, system) : null;
@@ -88,7 +89,9 @@ export function ProgressView() {
   const presetLabel = PRESETS.find(p => p.value === view.preset)!.label;
   const sinceText = compared
     ? `against ${periodText(compared)}`
-    : 'not compared';
+    : view.compare === 'none'
+      ? 'not compared'
+      : 'nothing earlier to compare with';
   const grade = (r: number | null) => (r === null ? '–' : grades[r]);
   const wasText = (v: string) => (was ? `was ${v}` : undefined);
 
