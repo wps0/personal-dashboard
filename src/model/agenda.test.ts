@@ -62,8 +62,18 @@ describe('dayAgenda', () => {
 
   it('leaves out reserved time past midnight (sleep)', () => {
     expect(
-      agenda.timed.some(e => e.kind === 'reserved' && e.span.key === 'sleep'),
+      agenda.timed.some(e => e.kind === 'reserved' && e.event.id === 'sleep'),
     ).toBe(false);
+  });
+
+  it('has an event past midnight on the day it starts, with its end the next day', () => {
+    const events = [event('party', '22:00', '02:00')];
+    const on = (day: string) =>
+      dayAgenda(day, {events, allocations: []}).timed.map(
+        e => `${e.start}–${e.end}`,
+      );
+    expect(on(DAY)).toEqual(['1320–1560']);
+    expect(on('2026-11-11')).toEqual([]);
   });
 
   it('keeps all-day events and sessions without a time apart', () => {

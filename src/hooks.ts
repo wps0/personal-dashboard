@@ -19,12 +19,13 @@ import * as pb from './gen/dashboard/data_pb';
 import {capacityFor, plannedOnDay, type CapacityInfo} from './model/capacity';
 import {addDays, todayISO, type DayOfWeek} from './model/dates';
 import {onDays} from './model/picks';
-import {eventsByDay} from './model/recurrence';
-import {isReserved, reservedByDay} from './model/reserved';
+import {piecesByDay} from './model/pieces';
+import {isReserved} from './model/reserved';
 import {
   weekStartOf,
   type Allocation,
   type Area,
+  type CalendarEvent,
   type ISODate,
   type Item,
   type Project,
@@ -92,12 +93,20 @@ export function useCapacities(days: ISODate[]): Map<ISODate, CapacityInfo> {
   const google = useGoogleEvents(days);
   return useMemo(() => {
     const want = new Set(days);
-    const byDay = eventsByDay(
-      events.filter(e => !isReserved(e)),
-      days,
-    );
     // Each day's pieces, so sleep from 23:00 takes the next morning too.
-    const reserved = reservedByDay(events, days);
+    const byDay = new Map<ISODate, CalendarEvent[]>();
+    const reserved = new Map<ISODate, CalendarEvent[]>();
+    for (const [d, pieces] of piecesByDay(events, days))
+      for (const p of pieces) {
+        const part = create(pb.CalendarEventSchema, {
+          id: p.key,
+          date: d,
+          start: fromMinutes(p.start),
+          end: fromMinutes(p.end),
+        });
+        const m = isReserved(p.event) ? reserved : byDay;
+        m.set(d, [...(m.get(d) ?? []), part]);
+      }
     for (const [d, list] of google) {
       if (!want.has(d)) continue;
       const busy = list
@@ -121,14 +130,7 @@ export function useCapacities(days: ISODate[]): Map<ISODate, CapacityInfo> {
           settings.capacityRules,
           settings.dayCapacity,
           byDay.get(d) ?? [],
-          (reserved.get(d) ?? []).map(r =>
-            create(pb.CalendarEventSchema, {
-              id: r.key,
-              date: d,
-              start: fromMinutes(r.start),
-              end: fromMinutes(r.end),
-            }),
-          ),
+          reserved.get(d),
         ),
       ]),
     );

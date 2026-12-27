@@ -4,7 +4,8 @@
  * targets.
  */
 import {addDays, MONDAY, startOfWeek} from './dates';
-import {reservedByDay} from './reserved';
+import {piecesByDay} from './pieces';
+import {isReserved} from './reserved';
 import {endMinutes, toMinutes} from './time';
 import type {CalendarEvent, ISODate, Settings, WorkSpan} from './types';
 
@@ -89,7 +90,7 @@ export function plannedWork(
   label: string,
 ): {start: string; end: string}[] {
   const want = (label.trim() || DEFAULT_WORK_LABEL).toLowerCase();
-  return (reservedByDay(events, [date]).get(date) ?? [])
+  return (piecesByDay(events.filter(isReserved), [date]).get(date) ?? [])
     .filter(s => !s.wraps && s.event.title.trim().toLowerCase() === want)
     .map(s => ({start: s.event.start, end: s.event.end}))
     .sort((a, b) => a.start.localeCompare(b.start));

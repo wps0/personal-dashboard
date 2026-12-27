@@ -46,7 +46,7 @@ import {
   isItemDone,
   missedAllocations,
 } from '../model/selectors';
-import {fromMinutes} from '../model/time';
+import {endLabel, fromMinutes} from '../model/time';
 import type {ISODate} from '../model/types';
 import {usePhoneNav} from '../nav';
 import {href, navigate} from '../router';
@@ -344,11 +344,10 @@ export function TodayView({date}: {date?: ISODate}) {
 function entryKey(e: AgendaEntry): string {
   switch (e.kind) {
     case 'event':
+    case 'reserved':
       return `e:${e.event.id}`;
     case 'google':
       return `g:${e.event.key}`;
-    case 'reserved':
-      return `r:${e.span.key}`;
     case 'session':
       return `s:${e.alloc.id}`;
     default:
@@ -369,7 +368,7 @@ function TimedEntry({
   past: boolean;
   lookups: ReturnType<typeof useLookups>;
 }) {
-  const time = `${fromMinutes(entry.start)}–${fromMinutes(entry.end)}`;
+  const time = `${fromMinutes(entry.start)}–${endLabel(entry.end)}`;
   let row: ReactNode;
   switch (entry.kind) {
     case 'session':
@@ -407,15 +406,15 @@ function TimedEntry({
       break;
     }
     default: {
-      const {span} = entry;
+      const {event} = entry;
       row = (
         <Row
           time={time}
           faded={past}
           reserved
-          onOpen={() => useUi.getState().openEvent(span.key)}
+          onOpen={() => useUi.getState().openEvent(event.id)}
         >
-          {span.event.title || 'Reserved'}
+          {event.title || 'Reserved'}
         </Row>
       );
     }

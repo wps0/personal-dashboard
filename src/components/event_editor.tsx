@@ -19,7 +19,7 @@ import {
 import {ALL_DAY_TASK_SESSION_HOURS} from '../config';
 import {eventStyle} from '../event_colors';
 import {withUndo} from '../toast';
-import {formatLong, shortDate} from '../model/dates';
+import {addDays, formatLong, shortDate} from '../model/dates';
 import {
   endMinutes,
   endsNextDay,
@@ -79,16 +79,15 @@ function WhenFieldsImpl({
   value,
   onChange,
   allDayOption = true,
-  overnight = false,
+  overnight = true,
 }: {
   value: When;
   onChange(p: Partial<When>): void;
   /** Off for time blocks, which always have a time. */
   allDayOption?: boolean;
-  /** Reserved time may end after midnight: an end before the start. */
+  /** Whether an end before the start is the next day; off for time planned for a task. */
   overnight?: boolean;
 }) {
-  const nextDay = overnight && endsNextDay(value);
   return (
     <div className="flex gap-3">
       <Clock size={16} className="mt-1.5 shrink-0 text-dim" />
@@ -116,18 +115,21 @@ function WhenFieldsImpl({
               <span className="text-dim">–</span>
               <TimeSelect
                 value={value.end}
-                after={overnight ? undefined : value.start}
+                after={value.start}
+                overnight={overnight}
                 onChange={e => onChange({end: e})}
                 variant="ghost"
                 className="w-fit"
                 ariaLabel="End time"
               />
-              {nextDay && (
-                <span className="text-[12px] text-dim">the next day</span>
-              )}
             </>
           )}
         </div>
+        {!value.allDay && endsNextDay(value) && (
+          <p className="pl-2 text-[12px] text-dim">
+            Ends on {formatLong(addDays(value.date, 1))}
+          </p>
+        )}
         {allDayOption && (
           <label className="flex w-fit cursor-pointer items-center gap-2 pl-2 text-[12px] text-dim">
             <input
@@ -212,8 +214,7 @@ export function switchMode(draft: Draft, mode: DraftMode): Partial<Draft> {
   const p: Partial<Draft> = {mode};
   // Time blocks and reserved time always have a time.
   if (!DRAFT_MODES[mode].allDay) p.allDay = false;
-  // Only reserved time runs past midnight.
-  if (mode !== 'reserved' && endsNextDay(draft)) p.end = MIDNIGHT_END;
+  if (!DRAFT_MODES[mode].overnight && endsNextDay(draft)) p.end = MIDNIGHT_END;
   if (mode === 'task' && !draft.projectId) {
     const open = useStore.getState().data.projects.filter(x => !x.archived);
     p.projectId = open.some(x => x.id === lastTaskProject)
@@ -348,7 +349,7 @@ export function DraftEditor() {
           value={draft}
           onChange={patchWhen}
           allDayOption={mode.allDay}
-          overnight={isReserved}
+          overnight={mode.overnight}
         />
         {isTask && (
           <>
@@ -449,8 +450,6 @@ export function cantBecome(e: CalendarEvent, t: EntryType): string | undefined {
     return `${t === 'reserved' ? 'Reserved time' : 'A time block'} needs a time: set one first.`;
   if ((t === 'block' || t === 'task') && !canBeSession(e))
     return 'It runs past midnight, so it can’t be planned time.';
-  if (t === 'event' && !e.allDay && endsNextDay(e))
-    return 'It runs past midnight, so it can’t be an event.';
   return undefined;
 }
 
@@ -841,7 +840,6 @@ export function EventEditor({eventId}: {eventId: string}) {
               value={event}
               onChange={onWhen}
               allDayOption={!reserved}
-              overnight={reserved}
             />
             {converting ? (
               <ConvertPanel

@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  endLabel,
   endMinutes,
   fromMinutes,
   MIDNIGHT_END,
@@ -16,6 +17,7 @@ import {
   showEnd,
   toMinutes,
 } from '../model/time';
+import {eventLength} from '../model/pieces';
 import {Popover, PopoverAnchor, PopoverContent} from './ui/popover';
 
 interface Props {
@@ -27,6 +29,8 @@ interface Props {
    * ("11:00 (1 h)"), up to 00:00, the end of the day (stored as 23:59).
    */
   after?: string;
+  /** With `after`: an end may be the next day, under a day later. */
+  overnight?: boolean;
   variant?: 'field' | 'ghost';
   className?: string;
   ariaLabel?: string;
@@ -41,9 +45,41 @@ function duration(min: number): string {
 
 const TIME = /^\d\d:\d\d$/;
 
+const DAY_MIN = 24 * 60;
+const STEP_MIN = 15;
+
+/** An entry of the list; `at` puts it in order, also past midnight. */
+interface Option {
+  at: number;
+  value: string;
+  label: string;
+}
+
+function timeOptions(): Option[] {
+  return Array.from({length: DAY_MIN / STEP_MIN}, (_, i) => {
+    const value = fromMinutes(i * STEP_MIN);
+    return {at: i * STEP_MIN, value, label: value};
+  });
+}
+
+/** Ends for a start: 00:00 is always one, whatever the start's minutes. */
+export function endOptions(start: string, overnight: boolean): Option[] {
+  const from = toMinutes(start);
+  const last = overnight && from ? from + DAY_MIN - STEP_MIN : DAY_MIN;
+  const ends = new Set([DAY_MIN]);
+  for (let m = from + STEP_MIN; m <= last; m += STEP_MIN) ends.add(m);
+  return [...ends]
+    .sort((a, b) => a - b)
+    .map(m => ({
+      at: m - from,
+      value: m === DAY_MIN ? MIDNIGHT_END : fromMinutes(m % DAY_MIN),
+      label: `${endLabel(m)} (${duration(m - from)})`,
+    }));
+}
+
 /**
  * A typed time; as an end, "0", "00:00", "24" and "24:00" are the end of the
- * day (stored as 23:59), since an end can't come before its start.
+ * day (stored as 23:59).
  */
 function typedTime(text: string, end: boolean): string | null {
   if (end && /^24(:?00)?$/.test(text.replace(/\s+/g, ''))) return MIDNIGHT_END;
@@ -61,6 +97,7 @@ function TimeSelectImpl({
   value,
   onChange,
   after,
+  overnight = false,
   variant,
   className = 'w-24',
   ariaLabel,
@@ -69,23 +106,10 @@ function TimeSelectImpl({
   const end = after !== undefined;
   // An end at the end of the day shows as 00:00.
   const show = (v: string) => (end ? showEnd(v) : v);
-  const options = useMemo(() => {
-    const from = after ? toMinutes(after) + 15 : 0;
-    const list: {value: string; label: string}[] = [];
-    for (let m = from; m < 24 * 60; m += 15) {
-      const t = fromMinutes(m);
-      list.push({
-        value: t,
-        label: after ? `${t} (${duration(m - toMinutes(after))})` : t,
-      });
-    }
-    if (after && toMinutes(after) < 24 * 60 - 1)
-      list.push({
-        value: MIDNIGHT_END,
-        label: `00:00 (${duration(24 * 60 - toMinutes(after))})`,
-      });
-    return list;
-  }, [after]);
+  const options = useMemo(
+    () => (after ? endOptions(after, overnight) : timeOptions()),
+    [after, overnight],
+  );
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(isTime ? show(value) : '');
   // Show outside changes to the value (set during render, not in an effect).
@@ -105,12 +129,20 @@ function TimeSelectImpl({
 
   // The option at or just before a time, to show where it is in the list.
   const near = (t: string) => {
-    const m = endMinutes(t);
-    let i = options.findIndex(o => endMinutes(o.value) > m);
+    const at = !after
+      ? toMinutes(t)
+      : overnight
+        ? eventLength({start: after, end: t})
+        : endMinutes(t) - toMinutes(after);
+    let i = options.findIndex(o => o.at > at);
     if (i === -1) i = options.length;
     return Math.max(0, i - 1);
   };
-  const fits = (t: string) => !after || endMinutes(t) > toMinutes(after);
+  const fits = (t: string) =>
+    !after ||
+    (overnight
+      ? endMinutes(t) !== toMinutes(after)
+      : endMinutes(t) > toMinutes(after));
   const close = () => {
     setOpen(false);
     setActive(-1);
