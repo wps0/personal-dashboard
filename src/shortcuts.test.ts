@@ -32,12 +32,17 @@ describe('actionFor', () => {
     expect(actionFor({key: 'l', ctrlKey: true})).toBeNull();
   });
 
-  it('leaves browser combinations alone, except undo', () => {
+  it('leaves browser combinations alone, except undo and redo', () => {
     expect(actionFor({key: 'j', ctrlKey: true})).toBeNull();
     expect(actionFor({key: 't', metaKey: true})).toBeNull();
     expect(actionFor({key: 'z', ctrlKey: true})).toEqual({type: 'undo'});
     expect(actionFor({key: 'Z', metaKey: true})).toEqual({type: 'undo'});
-    expect(actionFor({key: 'z', ctrlKey: true, shiftKey: true})).toBeNull(); // redo: not handled
+    const redo = {type: 'redo'};
+    expect(actionFor({key: 'Z', ctrlKey: true, shiftKey: true})).toEqual(redo);
+    expect(actionFor({key: 'Z', metaKey: true, shiftKey: true})).toEqual(redo);
+    expect(actionFor({key: 'y', ctrlKey: true})).toEqual(redo);
+    // The browser's history on a Mac.
+    expect(actionFor({key: 'y', metaKey: true})).toBeNull();
     expect(actionFor({key: 'q'})).toBeNull();
   });
 });

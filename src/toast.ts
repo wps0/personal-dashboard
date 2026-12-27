@@ -12,7 +12,7 @@ interface Toast {
   id: number;
   message: string;
   action?: {label: string; run(): void};
-  /** Its action undoes a change: on touch screens the undo bar offers that. */
+  /** About undoing a change: on touch screens the undo bar says it instead. */
   undo?: boolean;
 }
 
@@ -53,10 +53,13 @@ export interface Step {
 
 const history: Step[] = [];
 
+/** The steps undone, which can be redone, the next one last. */
+const undone: Step[] = [];
+
 /**
- * The latest undoable step, quiet ones too, for the undo bar on touch screens
- * (components/undo_bar.tsx): there's no Ctrl+Z there. Null once it's undone
- * or dismissed.
+ * The latest step done, undone or redone, quiet ones too, for the undo bar on
+ * touch screens (components/undo_bar.tsx): there's no Ctrl+Z there. Null once
+ * it's dismissed.
  */
 export const useLastStep = create<{step: Step | null}>()(() => ({step: null}));
 
@@ -91,15 +94,44 @@ export function undoLast(): boolean {
 }
 
 function restore(step: Step): boolean {
-  dismissLastStep();
   if (useStore.getState().data !== step.after) {
+    dismissLastStep();
     history.length = 0; // older steps are stale too
     toast('Can’t undo: something changed since');
     return false;
   }
-  useStore.getState().replaceAll(step.before);
-  toast(`Undone: ${step.message}`);
+  // A new change since the last undo: what was undone before it is stale.
+  if (undone.at(-1)?.before !== step.after) undone.length = 0;
+  undone.push(step);
+  show(step, step.before, `Undone: ${step.message}`);
   return true;
+}
+
+/**
+ * Redoes the step undone last (Ctrl+Shift+Z). Like an undo, only while the
+ * data is exactly what the undo left behind, so it can't drop a later edit.
+ */
+export function redoLast(): boolean {
+  const step = undone.pop();
+  if (!step) {
+    toast('Nothing to redo');
+    return false;
+  }
+  if (useStore.getState().data !== step.before) {
+    dismissLastStep();
+    undone.length = 0;
+    toast('Can’t redo: something changed since');
+    return false;
+  }
+  history.push(step);
+  show(step, step.after, `Redone: ${step.message}`);
+  return true;
+}
+
+function show(step: Step, data: AppData, message: string) {
+  useStore.getState().replaceAll(data);
+  useLastStep.setState({step});
+  useToasts.getState().push({message, undo: true});
 }
 
 /**
@@ -146,5 +178,6 @@ function continues({field, at}: NonNullable<Step['typed']>, last: Step) {
 /** For tests. */
 export function clearHistory() {
   history.length = 0;
+  undone.length = 0;
   dismissLastStep();
 }

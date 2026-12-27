@@ -110,7 +110,8 @@ On first launch, choose **Load sample data** to explore, or create empty areas.
 - **Task overlay**: click any task (double-click in the project panel) for
   its details, sessions and notes.
 - **Undo**: deleting or completing something shows a toast with **Undo**
-  (bottom left). **Ctrl+Z** also undoes moves, resizes and check-offs.
+  (bottom left). **Ctrl+Z** also undoes moves, resizes and check-offs, and
+  **Ctrl+Shift+Z** redoes.
 - **Keyboard**: Google-Calendar-style shortcuts.
   - `j` / `k`: next / previous period; `t`: today; `g`: go to date;
     `h` / `l`: previous / next tab.

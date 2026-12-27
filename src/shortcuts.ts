@@ -10,6 +10,7 @@ type Action =
   | {type: 'timer'}
   | {type: 'help'}
   | {type: 'undo'}
+  | {type: 'redo'}
   | {type: 'page'; page: Page}
   | {type: 'tab'; dir: 1 | -1}
   | {type: 'view'; view: CalView}
@@ -42,12 +43,15 @@ export function adjacentPage(current: Page, dir: 1 | -1): Page {
 
 /**
  * Maps a key press to an action, following Google Calendar where it has an
- * equivalent. Ctrl/Cmd/Alt combinations are left to the browser, except Ctrl/Cmd+Z.
+ * equivalent. Ctrl/Cmd/Alt combinations are left to the browser, except undo
+ * and redo (not Cmd+Y, which opens the history in Mac browsers).
  */
 export function actionFor(e: KeyLike): Action | null {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z')
-    return {type: 'undo'};
+  if (mod && !e.altKey && e.key.toLowerCase() === 'z')
+    return {type: e.shiftKey ? 'redo' : 'undo'};
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'y')
+    return {type: 'redo'};
   if (mod || e.altKey) return null;
   switch (e.key) {
     case 'j':
@@ -125,6 +129,7 @@ export const SHORTCUT_HELP: {group: string; keys: [string, string][]}[] = [
       ['Space', 'Toggle the selected session done'],
       ['Delete / Backspace', 'Delete the selected block'],
       ['Ctrl+Z', 'Undo'],
+      ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'],
       ['Esc', 'Close'],
       ['?', 'This help'],
     ],

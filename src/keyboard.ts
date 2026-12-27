@@ -8,7 +8,7 @@ import type {CalView, ISODate} from './model/types';
 import {navigate, type Route} from './router';
 import {actionFor, adjacentPage} from './shortcuts';
 import {useStore} from './store';
-import {undoLast} from './toast';
+import {redoLast, undoLast} from './toast';
 import {nextHourDraft, useUi} from './ui';
 import {toggleTimer} from './timer';
 
@@ -194,11 +194,12 @@ export function useGlobalShortcuts(route: Route) {
     const action = actionFor(e);
     if (!action) return;
     const typing = isTyping(document.activeElement);
-    if (action.type === 'undo') {
-      // Inside a text field, Ctrl+Z belongs to the field.
+    if (action.type === 'undo' || action.type === 'redo') {
+      // Inside a text field, these keys belong to the field.
       if (typing) return;
       e.preventDefault();
-      undoLast();
+      if (action.type === 'undo') undoLast();
+      else redoLast();
       return;
     }
     if (typing || overlayOpen()) return;
@@ -256,7 +257,7 @@ export function useGlobalShortcuts(route: Route) {
         if (!moveFocus(action.dir)) return; // nothing to select: let the arrow scroll
         break;
       default:
-        // Undo is handled above, before the checks for typing and overlays.
+        // Undo and redo are handled above, before the checks for typing and overlays.
         return;
     }
     e.preventDefault();

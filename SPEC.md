@@ -629,10 +629,10 @@ spread of untimed sessions, nothing added until you say so:
   replacing all data (import, sample data, reset) still asks.
 - **The undo bar** (touch screens, where there's no Ctrl+Z): the latest
   change with **Undo**, at the bottom, also for the changes a toast doesn't
-  announce (a drag, a resize, ticking a session off). It stays until the
-  next change, its ×, or another page, rather than a few seconds: a slip on
-  a phone is often noticed late. Undo toasts aren't shown there, so there's
-  one Undo, not two.
+  announce (a drag, a resize, ticking a session off). Once undone, it offers
+  **Redo**. It stays until the next change, its ×, or another page, rather
+  than a few seconds: a slip on a phone is often noticed late. Undo toasts
+  aren't shown there, so there's one Undo, not two.
 - Everything respects `prefers-reduced-motion`.
 
 ### 3.7 Theme
@@ -1087,8 +1087,8 @@ Google Drive sync.
 
 Shortcuts follow Google Calendar wherever an equivalent exists. Single-key
 shortcuts are off while typing in a field and while a popover or dialog is
-open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
-`?` in the app (or the keyboard icon in the header) for the list.
+open. Ctrl/Cmd combinations are left to the browser, except undo and redo.
+Press `?` in the app (or the keyboard icon in the header) for the list.
 
 | Keys | Action |
 |---|---|
@@ -1104,6 +1104,7 @@ open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
 | `Space` | Toggle the selected session done |
 | `Delete` / `Backspace` | Delete the selected event, remove the session, or delete the item (with Undo). The selection moves to a neighbour. |
 | `Ctrl+Z` | Undo |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo (`Cmd+Shift+Z` on a Mac) |
 | `Esc` | Close the popover or dialog, then the side panel |
 | `?` | Shortcut help |
 
@@ -1111,6 +1112,8 @@ open. Ctrl/Cmd combinations are left to the browser, except Ctrl/Cmd+Z. Press
 - **Selection is keyboard focus.** Blocks carry `data-block`. The focused
   block gets a strong ring, and arrow keys pick the nearest block on screen
   in that direction.
+- **Redo** brings back what was undone, step by step, until something else
+  changes. Like undo, it never drops a change it didn't record.
 - **Undo history** (up to 50 steps) covers creating, deleting, completing,
   moving, resizing, scheduling and ticking off, and a task's status, project,
   dates and estimate. Direct manipulation is
