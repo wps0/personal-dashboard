@@ -176,6 +176,30 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
+/** Whether a page's sidebar is shown on wide screens, and its switch; per device, like the theme. */
+export function useSidebarShown(
+  page: 'calendar' | 'plan',
+): [boolean, () => void] {
+  const key = `personal-dashboard/${page}-sidebar`;
+  const [shown, setShown] = useState(() => {
+    try {
+      return localStorage.getItem(key) !== 'hidden';
+    } catch {
+      return true;
+    }
+  });
+  const toggle = () => {
+    setShown(!shown);
+    try {
+      if (shown) localStorage.setItem(key, 'hidden');
+      else localStorage.removeItem(key);
+    } catch {
+      // Storage blocked: the choice just won't outlive the tab.
+    }
+  };
+  return [shown, toggle];
+}
+
 /** Re-checks the date at the next local midnight and whenever the app comes back to the foreground. */
 function subscribeToday(onChange: () => void) {
   let timer = 0;
