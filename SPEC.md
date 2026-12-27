@@ -969,11 +969,12 @@ Google Drive sync.
   deletion, also one that took its parent along (an edited task brings back
   its deleted project, listed for review too); other records whose parent was
   deleted are dropped. Edits made during a sync are merged in too.
-- **First sync on a device.** A blank device takes Drive's data. A device with
-  different data asks: **Use Drive's data** or **Merge both** (with an export
-  offered first). The same goes for a sync file the device hasn't synced with
-  (another Google account's, or one remade on another device): it shares no
-  history with this device's data.
+- **First sync on a device.** A blank device takes Drive's data. Blank is as
+  installed, apart from settings picked from a list (the week's first day).
+  A device with different data asks: **Use Drive's data** or **Merge both**
+  (with an export offered first). The same goes for a sync file the device
+  hasn't synced with (another Google account's, or one remade on another
+  device): it shares no history with this device's data.
 - **Safety.** Data from Drive that this version can't read is never
   overwritten. Replacing all data (import, sample data, reset) warns that it
   reaches the other devices. Drive v3 has no conditional writes, so a write
