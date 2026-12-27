@@ -2,12 +2,11 @@ import {useMemo, useState, type ReactNode} from 'react';
 import {planSessions} from '../actions';
 import {SUGGEST_SESSION_MAX_HOURS} from '../config';
 import {fmtDuration} from '../format';
-import {useCapacities, useToday} from '../hooks';
+import {useCapacities, useDaySessions, useToday} from '../hooks';
 import {dayName, shortDate} from '../model/dates';
 import {committedHours} from '../model/selectors';
 import {freeMinutes, spreadBackward, spreadDays} from '../model/suggest';
 import type {Allocation, ISODate, Item} from '../model/types';
-import {useStore} from '../store';
 import {DurationInput} from './duration_input';
 
 const day = (d: ISODate) => `${dayName(d)}, ${shortDate(d)}`;
@@ -72,7 +71,7 @@ function Proposal({
   now: number;
   onClose(): void;
 }) {
-  const allocations = useStore(s => s.data.allocations);
+  const allocations = useDaySessions();
   const capacities = useCapacities(days);
   const [hours, setHours] = useState(() =>
     item.estimateHours == null

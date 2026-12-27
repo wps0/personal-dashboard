@@ -4,6 +4,7 @@ import {sameProps} from '../same_props';
 import {
   DndContext,
   DragOverlay,
+  pointerWithin,
   useDraggable,
   useDroppable,
   type DragEndEvent,
@@ -15,10 +16,12 @@ import {memo, useCallback, useMemo, useState, type ReactNode} from 'react';
 import {BufferedTextarea} from '../components/buffered';
 import {HoursInput} from '../components/hours_input';
 import {WeekNav} from '../components/week_nav';
-import {NeedList, WeekMeter} from '../components/week_needs';
+import {NeedList, PickButton, WeekMeter} from '../components/week_needs';
+import {WeekTray} from '../components/week_tray';
 import {fmtDuration, URGENCY_CLASS} from '../format';
 import {
   useCapacities,
+  useDaySessions,
   useLookups,
   useSlide,
   useToday,
@@ -38,20 +41,22 @@ import {
   startOfWeek,
 } from '../model/dates';
 import {
-  backlogItems,
   defaultAllocationHours,
   isItemDone,
   missedAllocations,
   urgency,
 } from '../model/selectors';
 import type {Allocation, ISODate, Item} from '../model/types';
+import {isPick, sessionDay} from '../model/picks';
 import {weekNeeds} from '../model/week_needs';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 import {useNavTarget} from '../keyboard';
 import {navigate} from '../router';
 import {
+  backToWeek,
   completeItem,
+  placePick,
   planSession,
   removeSession,
   toggleSession,
@@ -101,19 +106,29 @@ export function WeekView({week}: {week?: ISODate}) {
       const date = target.slice(4);
       if (drag.kind === 'item')
         planSession(drag.item.id, date, defaultAllocationHours(drag.remaining));
+      else if (isPick(drag.alloc))
+        placePick(
+          drag.alloc,
+          date,
+          defaultAllocationHours(drag.alloc.plannedHours),
+        );
       else if (drag.alloc.date !== date) updateSession(drag.alloc.id, {date});
     } else if (
       target === 'backlog' &&
       drag.kind === 'alloc' &&
       !drag.alloc.done
     ) {
-      removeSession(drag.alloc.id, 'Unscheduled');
+      // It keeps its place in the week, without a day.
+      if (addDays(start, 6) >= today) backToWeek(drag.alloc, start);
+      else removeSession(drag.alloc.id, 'Unscheduled');
     }
   };
 
   return (
     <DndContext
       sensors={sensors}
+      // The day under the pointer, not the one a wide row covers most of.
+      collisionDetection={pointerWithin}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(null)}
@@ -159,7 +174,7 @@ function RolloverToggle() {
 const NO_FLIPS: ReadonlySet<number> = new Set();
 
 function WeekGrid({start, today}: {start: ISODate; today: ISODate}) {
-  const allocations = useStore(s => s.data.allocations);
+  const allocations = useDaySessions();
   const lookups = useLookups();
   const rollover = useUi(s => s.weekRollover);
   // Days flipped by hand (by weekday, 0 = Monday), relative to what the
@@ -445,7 +460,7 @@ const AllocationContent = memo(function AllocationContent(props: {
           <div className="truncate text-[10px] text-dim">
             {showDate && (
               <span className="tabular-nums text-danger">
-                {dayName(alloc.date)} {shortDate(alloc.date)} ·{' '}
+                {sessionDay(alloc)} ·{' '}
               </span>
             )}
             {projectName}
@@ -533,21 +548,19 @@ const BacklogContents = memo(function BacklogContents({
   const [backlogRows, setBacklogRows] = useState(BACKLOG_ROWS);
   const [missedRows, setMissedRows] = useState(MISSED_ROWS);
 
-  const {needs, backlog, missed} = useMemo(() => {
+  const {needs, missed} = useMemo(() => {
     const slice = {items, allocations, projects};
-    const needs = weekNeeds(slice, today, start);
-    const needed = new Set(
-      needs.projects.flatMap(p => p.tasks.map(t => t.item.id)),
-    );
     return {
-      needs,
-      backlog: backlogItems(slice, today).filter(b => !needed.has(b.item.id)),
+      needs: weekNeeds(slice, today, start),
       missed: missedAllocations(slice, today),
     };
   }, [items, allocations, projects, today, start]);
   // Folded while the week needs something: start with that.
   const [unfolded, setUnfolded] = useState<boolean | null>(null);
   const showBacklog = unfolded ?? !needs.projects.length;
+  const backlog = needs.others;
+  // A week that's over is only looked back on.
+  const planning = addDays(start, 6) >= today;
   const visible = areaFilter
     ? backlog.filter(
         b => lookups.project(b.item.projectId)?.areaId === areaFilter,
@@ -570,91 +583,96 @@ const BacklogContents = memo(function BacklogContents({
       {tab === 'notes' ? (
         <MonthNote month={month} />
       ) : (
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-1">
-          {missed.length > 0 && (
-            <div className="mb-2 rounded border border-danger/30 bg-danger/5 p-1">
-              <div className="label mb-1 px-1 !text-danger">
-                Missed: drag to a day to reschedule
-              </div>
-              <ul className="space-y-px">
-                {missed.slice(0, missedRows).map(a => (
-                  <AllocationBlock
-                    key={a.id}
-                    alloc={a}
-                    lookups={lookups}
-                    showDate
+        <div className="@container flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
+            <div className="scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto p-1">
+              {missed.length > 0 && (
+                <div className="mb-2 rounded border border-danger/30 bg-danger/5 p-1">
+                  <div className="label mb-1 px-1 !text-danger">
+                    Missed: drag to a day to reschedule
+                  </div>
+                  <ul className="space-y-px">
+                    {missed.slice(0, missedRows).map(a => (
+                      <AllocationBlock
+                        key={a.id}
+                        alloc={a}
+                        lookups={lookups}
+                        showDate
+                      />
+                    ))}
+                  </ul>
+                  <ShowMore
+                    rest={missed.length - missedRows}
+                    step={MISSED_ROWS}
+                    onMore={() => setMissedRows(n => n + MISSED_ROWS)}
                   />
-                ))}
-              </ul>
-              <ShowMore
-                rest={missed.length - missedRows}
-                step={MISSED_ROWS}
-                onMore={() => setMissedRows(n => n + MISSED_ROWS)}
+                </div>
+              )}
+              <NeedList
+                needs={needs}
+                start={start}
+                lookups={lookups}
+                today={today}
               />
-            </div>
-          )}
-          <NeedList
-            needs={needs}
-            end={addDays(start, 6)}
-            lookups={lookups}
-            today={today}
-          />
-          <div className="mt-1 flex items-center gap-0.5">
-            <button
-              aria-expanded={showBacklog}
-              onClick={() => setUnfolded(!showBacklog)}
-              className="label mr-auto flex items-center gap-1 rounded px-1 py-0.5 hover:bg-raised"
-            >
-              <ChevronDown
-                size={14}
-                aria-hidden
-                className={showBacklog ? '' : '-rotate-90'}
-              />
-              {needs.projects.length ? 'Other tasks' : 'Tasks to plan'}
-              <span className="font-normal text-dim">{backlog.length}</span>
-            </button>
-            {showBacklog &&
-              [null, ...areas].map(a => (
+              <div className="mt-1 flex items-center gap-0.5">
                 <button
-                  key={a?.id ?? 'all'}
-                  onClick={() => setAreaFilter(a?.id ?? null)}
-                  className={`flex items-center gap-1 rounded px-1.5 text-[11px] ${areaFilter === (a?.id ?? null) ? 'bg-raised text-fg' : 'text-dim hover:text-fg'}`}
+                  aria-expanded={showBacklog}
+                  onClick={() => setUnfolded(!showBacklog)}
+                  className="label mr-auto flex items-center gap-1 rounded px-1 py-0.5 hover:bg-raised"
                 >
-                  {a && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{background: a.color}}
-                    />
-                  )}
-                  {a ? a.name : 'all'}
-                </button>
-              ))}
-          </div>
-          {!showBacklog ? null : visible.length === 0 ? (
-            <p className="p-3 text-center text-dim">
-              Nothing left to schedule{areaFilter ? ' in this area' : ''}. Drop
-              a block here to unschedule it.
-            </p>
-          ) : (
-            <>
-              <ul className="grid grid-cols-1 gap-px xl:grid-cols-2">
-                {visible.slice(0, backlogRows).map(b => (
-                  <BacklogItem
-                    key={b.item.id}
-                    item={b.item}
-                    remaining={b.remaining}
-                    lookups={lookups}
-                    today={today}
+                  <ChevronDown
+                    size={14}
+                    aria-hidden
+                    className={showBacklog ? '' : '-rotate-90'}
                   />
-                ))}
-              </ul>
-              <ShowMore
-                rest={visible.length - backlogRows}
-                step={BACKLOG_ROWS}
-                onMore={() => setBacklogRows(n => n + BACKLOG_ROWS)}
-              />
-            </>
-          )}
+                  {needs.projects.length ? 'Other tasks' : 'Tasks to plan'}
+                  <span className="font-normal text-dim">{backlog.length}</span>
+                </button>
+                {showBacklog &&
+                  [null, ...areas].map(a => (
+                    <button
+                      key={a?.id ?? 'all'}
+                      onClick={() => setAreaFilter(a?.id ?? null)}
+                      className={`flex items-center gap-1 rounded px-1.5 text-[11px] ${areaFilter === (a?.id ?? null) ? 'bg-raised text-fg' : 'text-dim hover:text-fg'}`}
+                    >
+                      {a && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{background: a.color}}
+                        />
+                      )}
+                      {a ? a.name : 'all'}
+                    </button>
+                  ))}
+              </div>
+              {!showBacklog ? null : visible.length === 0 ? (
+                <p className="p-3 text-center text-dim">
+                  Nothing left to plan{areaFilter ? ' in this area' : ''}.
+                </p>
+              ) : (
+                <>
+                  <ul className="grid grid-cols-1 gap-px xl:grid-cols-2">
+                    {visible.slice(0, backlogRows).map(b => (
+                      <BacklogItem
+                        key={b.item.id}
+                        item={b.item}
+                        remaining={b.remaining}
+                        pickFor={planning ? start : undefined}
+                        lookups={lookups}
+                        today={today}
+                      />
+                    ))}
+                  </ul>
+                  <ShowMore
+                    rest={visible.length - backlogRows}
+                    step={BACKLOG_ROWS}
+                    onMore={() => setBacklogRows(n => n + BACKLOG_ROWS)}
+                  />
+                </>
+              )}
+            </div>
+            {planning && <WeekTray start={start} lookups={lookups} />}
+          </div>
         </div>
       )}
     </>
@@ -713,11 +731,14 @@ function Tab({
 const BacklogItem = memo(function BacklogItem({
   item,
   remaining,
+  pickFor,
   lookups,
   today,
 }: {
   item: Item;
   remaining?: number;
+  /** The Monday of the week it can be picked for. */
+  pickFor?: ISODate;
   lookups: Lookups;
   today: ISODate;
 }) {
@@ -746,6 +767,13 @@ const BacklogItem = memo(function BacklogItem({
         projectName={lookups.project(item.projectId)?.name}
         today={today}
       />
+      {pickFor && (
+        <PickButton
+          item={item}
+          start={pickFor}
+          hours={defaultAllocationHours(remaining)}
+        />
+      )}
     </li>
   );
 });
@@ -793,7 +821,9 @@ function DragPreview({drag}: {drag: DragData}) {
   const hours =
     drag.kind === 'item'
       ? defaultAllocationHours(drag.remaining)
-      : drag.alloc.plannedHours;
+      : isPick(drag.alloc)
+        ? defaultAllocationHours(drag.alloc.plannedHours)
+        : drag.alloc.plannedHours;
   return (
     <div
       className="flex w-56 animate-lift cursor-grabbing items-center gap-2 rounded-md border border-l-2 border-accent/50 bg-raised px-2 py-1 shadow-lg shadow-black/50"

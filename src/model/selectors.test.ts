@@ -198,6 +198,21 @@ describe('backlogItems', () => {
     expect(backlogItems(d, TODAY).map(b => b.item.id)).toEqual(['free']);
   });
 
+  it('keeps tasks picked for a week, which still need a day', () => {
+    const d = fixture();
+    d.projects = [project()];
+    d.items = [item('x', {estimateHours: 3}), item('y')];
+    const pick = {date: '2026-10-11', forWeek: true};
+    d.allocations = [
+      {...alloc('1', 'x', TODAY, 2), ...pick},
+      {...alloc('2', 'y', TODAY, 1), ...pick},
+    ];
+    expect(backlogItems(d, TODAY).map(b => b.remaining)).toEqual([
+      3,
+      undefined,
+    ]);
+  });
+
   it('skips archived projects and sorts by due date then title numerically', () => {
     const d = fixture();
     d.projects = [project(), project({id: 'old', archived: true})];

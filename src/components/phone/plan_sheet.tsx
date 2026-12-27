@@ -1,18 +1,22 @@
-import {CalendarPlus, CircleCheck, Trash2} from 'lucide-react';
-import {useMemo, useState} from 'react';
+import {CalendarDays, CalendarPlus, CircleCheck, Trash2} from 'lucide-react';
+import {useEffect, useMemo, useState} from 'react';
 import {
   completeItem,
+  pickForWeek,
+  placePick,
   planSession,
   removeSession,
   updateSession,
 } from '../../actions';
-import {DAY_PLAN_ROWS, PLAN_DAYS, PLAN_LENGTHS} from '../../config';
+import {DAY_PLAN_ROWS, PLAN_LENGTHS} from '../../config';
 import {fmtDuration} from '../../format';
-import {useFreeHours, useToday} from '../../hooks';
-import {addDays} from '../../model/dates';
+import {useFreeHours, usePlanDays, useToday} from '../../hooks';
+import {shortDate} from '../../model/dates';
+import {picksFor, weekOf} from '../../model/picks';
 import {backlogItems, defaultAllocationHours} from '../../model/selectors';
 import type {Allocation, ISODate, Item} from '../../model/types';
 import {useStore} from '../../store';
+import {dismissLastStep} from '../../toast';
 import {relativeDay, Sheet} from './parts';
 
 function Lengths({value, onPick}: {value: number; onPick(h: number): void}) {
@@ -41,22 +45,22 @@ function Lengths({value, onPick}: {value: number; onPick(h: number): void}) {
   );
 }
 
-/** The days from today, each with the room it has for `hours`. */
+/** The days to plan on, each with the room it has for `hours`. */
 function Days({
   hours,
+  from,
   current,
   onPick,
 }: {
   hours: number;
+  /** As for {@link usePlanDays}. */
+  from?: ISODate;
   /** The day the session is on now, when moving one. */
   current?: ISODate;
   onPick(d: ISODate): void;
 }) {
   const today = useToday();
-  const days = useMemo(
-    () => Array.from({length: PLAN_DAYS}, (_, i) => addDays(today, i)),
-    [today],
-  );
+  const days = usePlanDays(from);
   const free = useFreeHours(days);
   return (
     <ul className="-mx-2">
@@ -91,15 +95,30 @@ function Days({
 
 /**
  * Planning without dragging: how long, and which day; each day says how much
- * room it has (green when the session fits, amber when it doesn't).
+ * room it has (green when the session fits, amber when it doesn't). In a
+ * week's planning (`week`, its Monday) the days are that week's, and it can
+ * have no day yet; `pick` is what to give a day of once it's picked.
  */
-export function PlanSheet({item, onClose}: {item: Item; onClose(): void}) {
+export function PlanSheet({
+  item,
+  week,
+  pick,
+  onClose,
+}: {
+  item: Item;
+  week?: ISODate;
+  pick?: Allocation;
+  onClose(): void;
+}) {
   const today = useToday();
-  const remaining = useStore(
+  const left = useStore(
     s =>
       backlogItems(s.data, today).find(b => b.item.id === item.id)?.remaining,
   );
+  const remaining = pick ? pick.plannedHours : left;
   const [hours, setHours] = useState(() => defaultAllocationHours(remaining));
+  // The last change's Undo would lie over the days.
+  useEffect(dismissLastStep, []);
   return (
     <Sheet
       title="Plan"
@@ -107,7 +126,7 @@ export function PlanSheet({item, onClose}: {item: Item; onClose(): void}) {
         <>
           {item.title}
           {remaining !== undefined &&
-            ` · ${fmtDuration(remaining)} left to plan`}
+            ` · ${fmtDuration(remaining)} ${pick ? 'with no day yet' : 'left to plan'}`}
         </>
       }
       onClose={onClose}
@@ -115,16 +134,44 @@ export function PlanSheet({item, onClose}: {item: Item; onClose(): void}) {
       <Lengths value={hours} onPick={setHours} />
       <Days
         hours={hours}
+        from={week}
         onPick={d => {
-          planSession(
-            item.id,
-            d,
-            hours,
-            `Planned “${item.title}” for ${relativeDay(d, today).replace(/^T/, 't')}`,
-          );
+          const message = `Planned “${item.title}” for ${relativeDay(d, today).replace(/^To/, 'to')}`;
+          if (pick) placePick(pick, d, hours, {message});
+          else planSession(item.id, d, hours, message);
           onClose();
         }}
       />
+      {(pick || week) && (
+        <div className="-mx-2 mt-1 border-t border-line pt-1">
+          {pick ? (
+            <button
+              className="flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left text-danger active:bg-raised"
+              onClick={() => {
+                removeSession(pick.id, `Dropped “${item.title}” from the week`);
+                onClose();
+              }}
+            >
+              <Trash2 size={18} aria-hidden />
+              Drop from the week
+            </button>
+          ) : (
+            <button
+              className="flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left text-strong active:bg-raised"
+              onClick={() => {
+                pickForWeek(item, week!, hours);
+                onClose();
+              }}
+            >
+              <CalendarDays size={18} className="text-dim" aria-hidden />
+              {week === weekOf(today)
+                ? 'This week'
+                : `Week of ${shortDate(week!)}`}
+              , no day yet
+            </button>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -162,7 +209,7 @@ export function SessionSheet({
           updateSession(
             alloc.id,
             {date: d},
-            `Moved “${item.title}” to ${relativeDay(d, today).replace(/^T/, 't')}`,
+            `Moved “${item.title}” to ${relativeDay(d, today).replace(/^To/, 'to')}`,
           );
           onClose();
         }}
@@ -194,11 +241,12 @@ export function SessionSheet({
 }
 
 /**
- * Planning onto a day from the day's side: the tasks that still need time,
- * a tap plans one there.
+ * Planning onto a day from the day's side: what's picked for its week, then
+ * the tasks that still need time. A tap plans one there.
  */
 export function DayPlanSheet({day, onClose}: {day: ISODate; onClose(): void}) {
   const today = useToday();
+  useEffect(dismissLastStep, []);
   const days = useMemo(() => [day], [day]);
   const room = useFreeHours(days).get(day) ?? 0;
   const items = useStore(s => s.data.items);
@@ -208,30 +256,36 @@ export function DayPlanSheet({day, onClose}: {day: ISODate; onClose(): void}) {
     () => backlogItems({items, allocations, projects}, today),
     [items, allocations, projects, today],
   );
-  const on = relativeDay(day, today).replace(/^T/, 't');
+  const picks = picksFor(allocations, weekOf(day)).flatMap(pick => {
+    const item = items.find(i => i.id === pick.itemId);
+    return item ? [{item, pick, remaining: pick.plannedHours}] : [];
+  });
+  const picked = new Set(picks.map(p => p.item.id));
+  const rows: {item: Item; remaining?: number; pick?: Allocation}[] = [
+    ...picks,
+    ...backlog.filter(b => !picked.has(b.item.id)),
+  ];
+  const on = relativeDay(day, today).replace(/^To/, 'to');
   return (
     <Sheet
       title={`Plan for ${on}`}
       subtitle={room > 0 ? `${fmtDuration(room)} free` : 'The day is full'}
       onClose={onClose}
     >
-      {backlog.length === 0 && (
+      {rows.length === 0 && (
         <p className="py-3 text-dim">Nothing is waiting to be planned.</p>
       )}
       <ul className="-mx-2">
-        {backlog.slice(0, DAY_PLAN_ROWS).map(({item, remaining}) => {
+        {rows.slice(0, DAY_PLAN_ROWS).map(({item, remaining, pick}) => {
           const hours = defaultAllocationHours(remaining);
           return (
-            <li key={item.id}>
+            <li key={pick?.id ?? item.id}>
               <button
                 className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1 text-left active:bg-raised"
                 onClick={() => {
-                  planSession(
-                    item.id,
-                    day,
-                    hours,
-                    `Planned “${item.title}” for ${on}`,
-                  );
+                  const message = `Planned “${item.title}” for ${on}`;
+                  if (pick) placePick(pick, day, hours, {message});
+                  else planSession(item.id, day, hours, message);
                   onClose();
                 }}
               >
@@ -240,6 +294,7 @@ export function DayPlanSheet({day, onClose}: {day: ISODate; onClose(): void}) {
                     {item.title}
                   </span>
                   <span className="block truncate text-[13px] text-dim">
+                    {pick && 'Picked for the week · '}
                     {projects.find(p => p.id === item.projectId)?.name}
                   </span>
                 </span>

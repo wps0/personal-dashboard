@@ -1,6 +1,7 @@
 import {create} from '@bufbuild/protobuf';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
+  backToWeek,
   addGroup,
   addReserved,
   addSessionFor,
@@ -32,6 +33,7 @@ import {
 } from './actions';
 import * as pb from './gen/dashboard/data_pb';
 import {ItemKind, ItemStatus, emptyData} from './model/types';
+import {isPick} from './model/picks';
 import {occurrenceKey, shownEvent} from './model/recurrence';
 import {useStore} from './store';
 import {clearHistory, undoLast, useToasts} from './toast';
@@ -787,5 +789,27 @@ describe('addSessionFor', () => {
       false,
       false,
     ]);
+  });
+});
+
+describe('backToWeek', () => {
+  it('takes a session’s day away and joins it with the week’s pick, in one undo step', () => {
+    vi.stubGlobal('window', {setTimeout: () => 0});
+    const s = useStore.getState();
+    s.replaceAll(emptyData());
+    clearHistory();
+    const p = s.addProject(s.addArea('University'), 'OS');
+    const [item] = s.addItems(p, [{title: 'Lab 4 report'}]);
+    s.addPick(item, '2026-11-09', 1);
+    s.addAllocation(item, '2026-11-20', 2, '10:00');
+    const all = () => useStore.getState().data.allocations;
+    const session = all().find(a => !isPick(a))!;
+    backToWeek(session, '2026-11-09');
+    expect(all()).toMatchObject([{date: '2026-11-15', plannedHours: 3}]);
+    expect(isPick(all()[0])).toBe(true);
+    // Already there: nothing to do.
+    backToWeek(all()[0], '2026-11-09');
+    undoLast();
+    expect(all()).toHaveLength(2);
   });
 });

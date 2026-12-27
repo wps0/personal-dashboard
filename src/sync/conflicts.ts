@@ -1,5 +1,6 @@
 import {fmtDuration} from '../format';
 import {monthName, shortDate} from '../model/dates';
+import {weekOf} from '../model/picks';
 import type {AppData, ItemGroup} from '../model/types';
 import {same, withoutOrphans, type Conflict} from './merge';
 
@@ -35,6 +36,7 @@ const FIELDS: Record<string, string> = {
   done: 'done',
   date: 'date',
   start: 'start',
+  forWeek: 'for the week, no day yet',
   end: 'end',
   hours: 'hours',
   allDay: 'all day',
@@ -119,7 +121,12 @@ export function describe(c: Conflict, data: AppData): ConflictView {
     case 'allocations': {
       const a = find(data.allocations);
       const item = data.items.find(i => i.id === a?.itemId);
-      what = `Session${a?.date ? ` on ${shortDate(a.date as string)}` : ''}${item ? ` of “${item.title}”` : ''}`;
+      const when = !a?.date
+        ? ''
+        : a.forWeek
+          ? ` in the week of ${shortDate(weekOf(a.date as string))}`
+          : ` on ${shortDate(a.date as string)}`;
+      what = `Session${when}${item ? ` of “${item.title}”` : ''}`;
       break;
     }
     case 'events':

@@ -162,3 +162,64 @@ describe('new projects', () => {
     ).toBe(ProgressMode.HOURS);
   });
 });
+
+describe('picks for a week in the store', () => {
+  const MON = '2026-10-12';
+  const TUE = '2026-10-13';
+  const SUN = '2026-10-18';
+  const s = () => useStore.getState();
+  /** Every session as [date, hours, is a pick]. */
+  const sessions = () =>
+    s().data.allocations.map(a => [a.date, a.plannedHours, !!a.forWeek]);
+  let itemId: string;
+  beforeEach(() => {
+    s().replaceAll(emptyData());
+    const project = s().addProject(s().addArea('University'), 'Analiza');
+    [itemId] = s().addItems(project, [{title: 'Read'}]);
+  });
+
+  it('adds to what’s picked of the task already', () => {
+    s().addPick(itemId, MON, 2);
+    s().addPick(itemId, MON, 1);
+    s().addPick(itemId, '2026-10-19', 1);
+    expect(sessions()).toEqual([
+      [SUN, 3, true],
+      ['2026-10-25', 1, true],
+    ]);
+  });
+
+  it('uses the pick up as the task is planned in its week', () => {
+    s().addPick(itemId, MON, 3);
+    s().addAllocation(itemId, '2026-10-20', 2);
+    s().addAllocation(itemId, TUE, 2);
+    expect(sessions()).toEqual([
+      [SUN, 1, true],
+      ['2026-10-20', 2, false],
+      [TUE, 2, false],
+    ]);
+    s().addAllocation(itemId, TUE, 2);
+    expect(sessions().some(([, , pick]) => pick)).toBe(false);
+  });
+
+  it('places part of a pick, also in another week, then the rest', () => {
+    s().addPick(itemId, MON, 3);
+    const {id} = s().data.allocations[0];
+    s().placePick(id, '2026-10-19', 2, '10:00');
+    expect(sessions()).toEqual([
+      [SUN, 1, true],
+      ['2026-10-19', 2, false],
+    ]);
+    expect(s().data.allocations[1].start).toBe('10:00');
+    s().placePick(id, SUN, 1);
+    expect(sessions()[0]).toEqual([SUN, 1, false]);
+  });
+
+  it('is a session like any other once moved to a day', () => {
+    s().addPick(itemId, MON, 3);
+    const {id} = s().data.allocations[0];
+    s().updateAllocation(id, {plannedHours: 2});
+    expect(sessions()).toEqual([[SUN, 2, true]]);
+    s().updateAllocation(id, {date: SUN});
+    expect(sessions()).toEqual([[SUN, 2, false]]);
+  });
+});

@@ -1,10 +1,11 @@
 import {ChevronDown, Ellipsis, Flag} from 'lucide-react';
 import {useState} from 'react';
-import {toggleSession} from '../../actions';
+import {pickForWeek, toggleSession} from '../../actions';
 import {fmtDuration, URGENCY_CLASS} from '../../format';
 import type {Lookups} from '../../hooks';
 import {countdown} from '../../model/dates';
-import {urgency} from '../../model/selectors';
+import {weekOf} from '../../model/picks';
+import {isItemDone, urgency} from '../../model/selectors';
 import {fromMinutes, toMinutes} from '../../model/time';
 import type {Allocation, ISODate, Item} from '../../model/types';
 import {useUi} from '../../ui';
@@ -77,10 +78,14 @@ export function SessionRow({
   );
 }
 
+const PILL =
+  'flex h-10 shrink-0 items-center gap-1 rounded-full border border-line bg-raised px-3.5 text-[14px] font-medium text-strong tabular-nums';
+
 /** A task that still needs time on the plan, with Plan. */
 export function ToPlanRow({
   item,
   remaining,
+  week,
   ask,
   lookups,
   today,
@@ -88,7 +93,9 @@ export function ToPlanRow({
   item: Item;
   /** Hours of its estimate not planned yet; none without an estimate. */
   remaining?: number;
-  /** Hours its week needs, shown instead. */
+  /** The Monday of the week being planned. */
+  week?: ISODate;
+  /** Hours that week needs: one tap picks them for it. */
   ask?: number;
   lookups: Lookups;
   today: ISODate;
@@ -111,20 +118,74 @@ export function ToPlanRow({
               due {countdown(item.dueDate, today)} ·{' '}
             </span>
           )}
-          {ask
-            ? `${fmtDuration(ask)} this week · `
-            : remaining !== undefined && `${fmtDuration(remaining)} to plan · `}
+          {!ask &&
+            remaining !== undefined &&
+            `${fmtDuration(remaining)} to plan · `}
+          {lookups.project(item.projectId)?.name}
+        </div>
+      </button>
+      {week && ask ? (
+        <button
+          className={PILL}
+          aria-label={`Pick “${item.title}” for the week, ${fmtDuration(ask)}`}
+          onClick={() => pickForWeek(item, week, ask)}
+        >
+          + {fmtDuration(ask)}
+        </button>
+      ) : (
+        <button
+          className={PILL}
+          aria-label={`Plan “${item.title}”`}
+          onClick={() => setPlanning(true)}
+        >
+          Plan <ChevronDown size={14} aria-hidden />
+        </button>
+      )}
+      {planning && (
+        <PlanSheet item={item} week={week} onClose={() => setPlanning(false)} />
+      )}
+    </li>
+  );
+}
+
+/** What's picked for a week and has no day yet, with Place. */
+export function PickRow({pick, lookups}: {pick: Allocation; lookups: Lookups}) {
+  const item = lookups.item(pick.itemId);
+  const [placing, setPlacing] = useState(false);
+  if (!item) return null;
+  return (
+    <li
+      className="flex min-h-14 items-center gap-2 border-l-4 pr-3 pl-3"
+      style={{borderLeftColor: lookups.color(item)}}
+    >
+      <button
+        className="min-w-0 flex-1 py-1.5 text-left"
+        onClick={() => useUi.getState().openItem(item.id)}
+      >
+        <div className="truncate text-strong">
+          {isItemDone(item) && <span className="text-ok">✓ </span>}
+          {item.title}
+        </div>
+        <div className="truncate text-[13px] text-dim">
+          {fmtDuration(pick.plannedHours)} ·{' '}
           {lookups.project(item.projectId)?.name}
         </div>
       </button>
       <button
-        className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-line bg-raised px-3.5 text-[14px] font-medium text-strong"
-        aria-label={`Plan “${item.title}”`}
-        onClick={() => setPlanning(true)}
+        className={PILL}
+        aria-label={`Place “${item.title}” on a day`}
+        onClick={() => setPlacing(true)}
       >
-        Plan <ChevronDown size={14} aria-hidden />
+        Place <ChevronDown size={14} aria-hidden />
       </button>
-      {planning && <PlanSheet item={item} onClose={() => setPlanning(false)} />}
+      {placing && (
+        <PlanSheet
+          item={item}
+          week={weekOf(pick.date)}
+          pick={pick}
+          onClose={() => setPlacing(false)}
+        />
+      )}
     </li>
   );
 }

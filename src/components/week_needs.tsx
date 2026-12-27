@@ -1,11 +1,12 @@
 import {useDraggable} from '@dnd-kit/core';
 import {memo, useMemo} from 'react';
+import {pickForWeek} from '../actions';
 import {fmtDuration, URGENCY_CLASS} from '../format';
 import {useCapacities, useToday, type Lookups} from '../hooks';
 import {blockKeys} from '../keyboard';
 import {addDays, dayName, shortDate} from '../model/dates';
-import {urgency} from '../model/selectors';
-import type {ISODate} from '../model/types';
+import {plannedHours, urgency} from '../model/selectors';
+import type {ISODate, Item} from '../model/types';
 import {
   weekLoad,
   type ProjectWeek,
@@ -28,9 +29,11 @@ export function WeekMeter({start}: {start: ISODate}) {
   );
   const capacities = useCapacities(ahead);
   const free = [...capacities.values()].reduce((sum, c) => sum + c.total, 0);
-  const {hours, room, by} = weekLoad(allocations, today, start, free);
+  const {hours, picked, room, by} = weekLoad(allocations, today, start, free);
   const over = room !== undefined ? hours - room : 0;
   const full = Math.max(hours, room ?? 0) || 1;
+  const within = Math.min(hours, room ?? 0);
+  const placed = Math.min(hours - picked, within);
   const width = (h: number) => ({width: `${(h / full) * 100}%`});
   return (
     <div
@@ -61,7 +64,9 @@ export function WeekMeter({start}: {start: ISODate}) {
           aria-hidden
           className="flex h-2 min-w-16 flex-1 overflow-hidden rounded-full bg-raised"
         >
-          <span className="bg-accent" style={width(Math.min(hours, room))} />
+          <span className="bg-accent" style={width(placed)} />
+          {/* Picked, with no day yet. */}
+          <span className="bg-accent/40" style={width(within - placed)} />
           <span className="bg-warn" style={width(Math.max(0, over))} />
         </span>
       )}
@@ -75,13 +80,13 @@ export function WeekMeter({start}: {start: ISODate}) {
  */
 export const NeedList = memo(function NeedList({
   needs,
-  end,
+  start,
   lookups,
   today,
 }: {
   needs: WeekNeeds;
-  /** The week's last day. */
-  end: ISODate;
+  /** The week's Monday. */
+  start: ISODate;
   lookups: Lookups;
   today: ISODate;
 }) {
@@ -96,7 +101,7 @@ export const NeedList = memo(function NeedList({
           <NeedGroup
             key={p.project.id}
             week={p}
-            end={end}
+            start={start}
             lookups={lookups}
             today={today}
           />
@@ -108,26 +113,28 @@ export const NeedList = memo(function NeedList({
 
 function NeedGroup({
   week,
-  end,
+  start,
   lookups,
   today,
 }: {
   week: ProjectWeek;
-  end: ISODate;
+  start: ISODate;
   lookups: Lookups;
   today: ISODate;
 }) {
   const {project, need, has, tasks} = week;
+  // Only what the tasks' own hours don't say already.
+  const partly = has > 0 && has < need;
   return (
     <li>
       <div className="flex items-baseline gap-2 px-1.5 text-[12px] text-dim">
         <span className="min-w-0 flex-1 truncate">{project.name}</span>
-        {need > 0 && (
+        {need > 0 && (partly || tasks.length > 1) && (
           <span
             className="tabular-nums"
             title="Planned, of the hours it needs this week"
           >
-            {has > 0 && `${fmtDuration(has)} of `}
+            {partly && `${fmtDuration(has)} of `}
             {fmtDuration(need)}
           </span>
         )}
@@ -137,7 +144,7 @@ function NeedGroup({
           <NeedRow
             key={t.item.id}
             task={t}
-            end={end}
+            start={start}
             color={lookups.color(t.item)}
             today={today}
           />
@@ -147,21 +154,49 @@ function NeedGroup({
   );
 }
 
+/** "+ 5h": picks the task for the week; which day comes later. */
+export function PickButton({
+  item,
+  start,
+  hours,
+}: {
+  item: Item;
+  start: ISODate;
+  hours: number;
+}) {
+  return (
+    <button
+      className="btn h-6 shrink-0 px-2 text-[12px] tabular-nums"
+      aria-label={`Pick “${item.title}” for the week, ${fmtDuration(hours)}`}
+      title="Pick it for the week; give it a day later"
+      onPointerDown={e => e.stopPropagation()}
+      onClick={e => {
+        e.stopPropagation();
+        pickForWeek(item, start, hours);
+      }}
+    >
+      + {fmtDuration(hours)}
+    </button>
+  );
+}
+
 function NeedRow({
-  task: {item, sessions, ask, left},
-  end,
+  task: {item, sessions, picks, ask, left},
+  start,
   color,
   today,
 }: {
   task: WeekTask;
-  end: ISODate;
+  /** The week's Monday. */
+  start: ISODate;
   color: string;
   today: ISODate;
 }) {
   const open = () => useUi.getState().openItem(item.id);
+  const picked = plannedHours(picks);
   const {attributes, listeners, setNodeRef, isDragging} = useDraggable({
     id: `item:${item.id}`,
-    data: {kind: 'item', item, remaining: ask || left},
+    data: {kind: 'item', item, remaining: ask || picked || left},
   });
   const {dueDate} = item;
   const days = [...new Set(sessions.map(a => dayName(a.date)))].join(', ');
@@ -183,7 +218,7 @@ function NeedRow({
           className={`shrink-0 text-[11px] tabular-nums ${URGENCY_CLASS[urgency(dueDate, today)]}`}
         >
           due{' '}
-          {dueDate >= today && dueDate <= end
+          {dueDate >= today && dueDate <= addDays(start, 6)
             ? dayName(dueDate)
             : shortDate(dueDate)}
         </span>
@@ -193,13 +228,17 @@ function NeedRow({
           {days}
         </span>
       )}
-      {ask > 0 && (
-        <span
-          className="w-12 shrink-0 text-right text-[12px] tabular-nums"
-          title="Hours to plan for what the project needs"
-        >
-          {fmtDuration(ask)}
-        </span>
+      {ask > 0 ? (
+        <PickButton item={item} start={start} hours={ask} />
+      ) : (
+        picked > 0 && (
+          <span
+            className="shrink-0 px-2 text-[12px] text-ok tabular-nums"
+            title="Picked for the week, with no day yet"
+          >
+            ✓ {fmtDuration(picked)}
+          </span>
+        )
       )}
     </li>
   );

@@ -36,6 +36,7 @@ import {
 import {fmtDuration} from '../format';
 import {
   useCapacities,
+  useDaySessions,
   useLookups,
   useSlide,
   useToday,
@@ -43,6 +44,7 @@ import {
 } from '../hooks';
 import {plannedOnDay} from '../model/capacity';
 import {dayName} from '../model/dates';
+import {onDays} from '../model/picks';
 import {eventsByDay, shownEvent} from '../model/recurrence';
 import {
   edgeLimits,
@@ -365,7 +367,7 @@ type BodyProps = Required<Omit<Props, 'onDayClick'>> &
   Pick<Props, 'onDayClick'>;
 
 function GridBody({days, hourHeight, scrollToHour, onDayClick}: BodyProps) {
-  const allocations = useStore(s => s.data.allocations);
+  const allocations = useDaySessions();
   const events = useStore(s => s.data.events);
   const items = useStore(s => s.data.items);
   const projects = useStore(s => s.data.projects);
@@ -789,7 +791,9 @@ function DraggableDue({
   today: ISODate;
 }) {
   const committed = useStore(s =>
-    committedHours(s.data.allocations.filter(a => a.itemId === item.id)),
+    committedHours(
+      onDays(s.data.allocations).filter(a => a.itemId === item.id),
+    ),
   );
   const left =
     item.estimateHours != null && item.estimateHours > committed

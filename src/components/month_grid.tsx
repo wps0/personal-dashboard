@@ -16,6 +16,7 @@ import {
 } from '../dnd';
 import {memo, useMemo, useState} from 'react';
 import {
+  useDaySessions,
   useLookups,
   useSlide,
   useToday,
@@ -112,7 +113,7 @@ function MonthBody({
   onDayClick(d: ISODate): void;
 }) {
   const events = useStore(s => s.data.events);
-  const allocations = useStore(s => s.data.allocations);
+  const allocations = useDaySessions();
   const items = useStore(s => s.data.items);
   const projects = useStore(s => s.data.projects);
   const hidden = useUi(s => s.hidden);

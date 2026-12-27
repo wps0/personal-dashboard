@@ -121,6 +121,36 @@ describe('what a week needs', () => {
     expect(asks(d)).toEqual([['due', 1]]);
   });
 
+  it('lists what’s picked, which leaves less to ask for', () => {
+    const pick = (id: string, hours: number, date = '2026-10-18') => ({
+      ...session(id, date, hours),
+      forWeek: true,
+    });
+    const d = withData(
+      [
+        item('a', {estimateHours: 6, dueDate: '2026-10-25'}),
+        item('b', {estimateHours: 6, dueDate: '2026-10-25'}),
+        item('c', {projectId: 'q', estimateHours: 3}),
+        item('done', {projectId: 'q', estimateHours: 1}),
+      ],
+      [pick('a', 3), pick('c', 1, '2026-10-25'), pick('done', 1, '2026-10-25')],
+    );
+    const {projects, others} = weekNeeds(d, TODAY, NEXT);
+    const p = projects.find(x => x.project.id === 'p')!;
+    expect([p.need, p.has]).toEqual([4, 3]);
+    expect(
+      p.tasks.map(t => [t.item.id, t.picks.length, t.ask, t.left]),
+    ).toEqual([['a', 1, 1, 3]]);
+    // All of 'done' is picked for the week after, so there's nothing left.
+    const rest = weekNeeds(d, TODAY, '2026-09-28').others;
+    expect(rest.map(b => [b.item.id, b.remaining])).toEqual([
+      ['a', 3],
+      ['b', 6],
+      ['c', 2],
+    ]);
+    expect(others.map(b => b.item.id)).toContain('b');
+  });
+
   it('leaves out missed sessions and asks for nothing in a past week', () => {
     const d = withData(
       [item('a', {estimateHours: 6, dueDate: '2026-10-11'})],
@@ -138,8 +168,14 @@ describe('how full a week is', () => {
     const now = [session('a', TODAY, 3), session('a', NEXT, 2)];
     expect(weekLoad([...past, ...now], TODAY, WEEK, 40)).toEqual({
       hours: 3,
+      picked: 0,
       room: 10,
       by: 'usual',
+    });
+    const pick = {...session('a', '2026-10-11', 4), forWeek: true};
+    expect(weekLoad([...past, pick], TODAY, WEEK, 40)).toMatchObject({
+      hours: 4,
+      picked: 4,
     });
   });
 
@@ -147,6 +183,7 @@ describe('how full a week is', () => {
     const done = [session('a', '2026-10-06', 2, true)];
     expect(weekLoad([...past, ...done], TODAY, WEEK, 5)).toEqual({
       hours: 2,
+      picked: 0,
       room: 7,
       by: 'free',
     });
@@ -156,6 +193,7 @@ describe('how full a week is', () => {
   it('has no measure for a past week without usual hours', () => {
     expect(weekLoad([], TODAY, '2026-09-28', 0)).toEqual({
       hours: 0,
+      picked: 0,
       room: undefined,
       by: 'usual',
     });

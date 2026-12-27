@@ -161,6 +161,9 @@ message Allocation {
   optional double actual_hours = 6;
   // Start time; makes the slice a time block on the calendar.
   optional string start = 7;
+  // Planned for the week that ends on `date` (a Sunday), with no day yet.
+  // Unset once it has one.
+  optional bool for_week = 8;
 }
 
 message CalendarEvent {

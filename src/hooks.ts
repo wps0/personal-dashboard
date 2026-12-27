@@ -9,14 +9,21 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import {LONG_PRESS_BUZZ_MS, LONG_PRESS_MS, LONG_PRESS_SLOP_PX} from './config';
+import {
+  LONG_PRESS_BUZZ_MS,
+  LONG_PRESS_MS,
+  LONG_PRESS_SLOP_PX,
+  PLAN_DAYS,
+} from './config';
 import * as pb from './gen/dashboard/data_pb';
 import {capacityFor, plannedOnDay, type CapacityInfo} from './model/capacity';
-import {todayISO, type DayOfWeek} from './model/dates';
+import {addDays, todayISO, type DayOfWeek} from './model/dates';
+import {onDays} from './model/picks';
 import {eventsByDay} from './model/recurrence';
 import {isReserved, reservedByDay} from './model/reserved';
 import {
   weekStartOf,
+  type Allocation,
   type Area,
   type ISODate,
   type Item,
@@ -128,12 +135,27 @@ export function useCapacities(days: ISODate[]): Map<ISODate, CapacityInfo> {
   }, [days, events, settings, google]);
 }
 
+/** The days to offer for planning: from today on, or `from` if it's later. */
+export function usePlanDays(from?: ISODate): ISODate[] {
+  const today = useToday();
+  const first = from && from > today ? from : today;
+  return useMemo(
+    () => Array.from({length: PLAN_DAYS}, (_, i) => addDays(first, i)),
+    [first],
+  );
+}
+
+/** The sessions that have a day: without the ones only picked for a week. */
+export function useDaySessions(): Allocation[] {
+  return useStore(s => onDays(s.data.allocations));
+}
+
 /**
  * The hours still free to plan on each of `days`: the day's capacity less
  * what's planned on it.
  */
 export function useFreeHours(days: ISODate[]): Map<ISODate, number> {
-  const allocations = useStore(s => s.data.allocations);
+  const allocations = useDaySessions();
   const capacities = useCapacities(days);
   return useMemo(
     () =>

@@ -1,4 +1,5 @@
 import {daysBetween} from './dates';
+import {isPick} from './picks';
 import {
   ItemStatus,
   ProgressMode,
@@ -156,6 +157,7 @@ export function urgency(due: ISODate, today: ISODate): Urgency {
  * Open items that still need time on the plan:
  * - with an estimate: hours spent (done slices) + planned (open slices) < estimate;
  * - without an estimate: no open or upcoming allocation.
+ * Hours picked for a week still need a day, so they don't count as planned.
  * Sorted by {@link compareItems}.
  */
 export function backlogItems(
@@ -169,7 +171,9 @@ export function backlogItems(
   const out: {item: Item; remaining?: number}[] = [];
   for (const item of data.items) {
     if (isItemDone(item) || !activeProjects.has(item.projectId)) continue;
-    const list = allocs.get(item.id) ?? [];
+    const list = (allocs.get(item.id) ?? []).filter(
+      a => a.date < today || !isPick(a),
+    );
     if (item.estimateHours != null && item.estimateHours > 0) {
       const remaining = hoursBreakdown(item.estimateHours, list).unplanned;
       if (remaining) out.push({item, remaining});
