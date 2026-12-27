@@ -23,6 +23,7 @@ import {
   PopoverTrigger,
 } from '../components/ui/popover';
 import {WeekMeter} from '../components/week_needs';
+import {WrapUpLine} from '../components/wrap_up';
 import {BACKLOG_ROWS, MISSED_ROWS} from '../config';
 import {fmtDuration} from '../format';
 import {useCapacities, useLookups, useToday, type Lookups} from '../hooks';
@@ -192,6 +193,7 @@ export function WeekPhoneView({week}: {week?: ISODate}) {
               Back to this week
             </button>
           )}
+          <WrapUpLine shown={start} />
           <Missed missed={missed} lookups={lookups} today={today} />
           {picks.length > 0 && addDays(start, 6) >= today && (
             <section aria-label="No day yet">

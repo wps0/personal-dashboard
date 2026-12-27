@@ -248,6 +248,15 @@ Each day box is a hybrid of three parts:
 - **Overdue tray.** Unfinished allocations from past days move to a "missed"
   tray that is visible on today, so you reschedule them deliberately. They are
   never moved automatically.
+- **Wrap-up.** From a week's last day on, and on the next week's page, a line
+  above the tasks says how many of its sessions weren't done ("Last week: 4
+  sessions left over"). **Wrap up** shows the hours done of those planned, by
+  project, and each leftover with three places to go: **Next week** (picked,
+  with no day yet; at first), **Backlog** (the session goes, so its hours are
+  to plan again; dropping one is the same thing) or **Done**, with the hours it
+  took. The week they move to shows its total against its capacity (3.11).
+  Applying it is one undo step. A past week moves its leftovers to the week
+  ahead, not the one after it.
 - **Month / Someday** box has two tabs, and beside them the week's hours, done
   and planned, against the hours you usually spend in a week (3.11), or
   against the free time of its days when that's less:
