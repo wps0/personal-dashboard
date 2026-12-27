@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {actionFor, adjacentPage} from './shortcuts';
+import {actionFor, adjacentPage, SHORTCUT_HELP} from './shortcuts';
 
 describe('actionFor', () => {
   it('maps Google Calendar keys', () => {
@@ -24,6 +24,14 @@ describe('actionFor', () => {
     expect(actionFor({key: '7'})).toEqual({type: 'page', page: 'settings'});
     expect(actionFor({key: '8'})).toBeNull();
     expect(actionFor({key: 'ArrowLeft'})).toEqual({type: 'move', dir: 'left'});
+  });
+
+  it('has the pages in the help in the order of their numbers', () => {
+    const [, names] = SHORTCUT_HELP[0].keys.find(([k]) => k === '1 – 7')!;
+    names.split(' · ').forEach((name, i) => {
+      const page = name.toLowerCase();
+      expect(actionFor({key: `${i + 1}`})).toEqual({type: 'page', page});
+    });
   });
 
   it('maps h / l to the previous / next tab', () => {

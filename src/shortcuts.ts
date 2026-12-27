@@ -107,7 +107,7 @@ export const SHORTCUT_HELP: {group: string; keys: [string, string][]}[] = [
       ['t', 'Today'],
       ['g', 'Go to date'],
       ['h / l', 'Previous / next tab'],
-      ['1 – 7', 'Home · Week · Plan · Projects · Calendar · Work · Settings'],
+      ['1 – 7', 'Home · Projects · Calendar · Week · Plan · Work · Settings'],
     ],
   },
   {

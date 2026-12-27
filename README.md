@@ -277,7 +277,7 @@ your client ID. So:
 | `src/usos/` | USOS timetable: iCal parsing, fetching, class proposals |
 | `src/curriculum/` | Curriculum import: the Gemini call and checking its answer |
 | `src/pwa.ts`, `public/sw.js` | Installing the app; the service worker (offline) |
-| `src/views/` | Home, Week, Projects (+ side panel and its Details tab), Calendar, Work, Settings |
+| `src/views/` | Home, Projects (+ side panel and its Details tab), Calendar, Week, Plan, Work, Settings |
 | `src/components/` | TimeGrid, MonthGrid, event editor, task overlay, mini month, date/time pickers, capacity badge |
 | `src/components/ui/` | Select (lightweight listbox) and Popover (Radix) wrappers |
 | `src/toast.ts`, `src/actions.ts` | Toasts, undo history (`withUndo`, `undoLast`), undoable user actions |
