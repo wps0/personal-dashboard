@@ -156,6 +156,16 @@ export const SYNC_POLL_MS = 2 * 60_000;
 /** Coming back to the tab syncs, but not more often than this. */
 export const SYNC_ON_RETURN_MIN_MS = 15_000;
 
+// Session timer (model/timer.ts, components/timer_card.tsx)
+
+/**
+ * A timer running longer than this many hours was probably forgotten: the app
+ * asks when the session ended, rather than ending it now.
+ */
+export const TIMER_FORGOTTEN_HOURS = 12;
+/** How often its time in the header is brought up to date, in ms. */
+export const NOW_CHECK_MS = 5_000;
+
 // Fetched data (google/use_google_events.ts, usos/timetable.ts)
 
 /** Google Calendar events are reused this long before they're fetched again. */

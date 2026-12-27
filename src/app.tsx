@@ -11,6 +11,7 @@ import {BottomTabs, PhoneHeader} from './components/phone_nav';
 import {Toaster} from './components/toaster';
 import {SignInPopup} from './components/signin_prompt';
 import {ShortcutDialogs} from './components/shortcut_dialogs';
+import {TimerButton} from './components/timer_button';
 import {isTyping, useGlobalShortcuts} from './keyboard';
 import {lazy, Suspense, useEffect, type ReactNode} from 'react';
 import {ItemOverlay} from './components/item_overlay';
@@ -97,6 +98,7 @@ export function App() {
         route={route}
         actions={
           <>
+            <TimerButton phone />
             <ConflictsBadge />
             {themeButton}
           </>
@@ -123,6 +125,7 @@ export function App() {
             </a>
           ))}
         </nav>
+        <TimerButton />
         <a
           href="climb/"
           className="mr-1 flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-dim hover:text-fg"

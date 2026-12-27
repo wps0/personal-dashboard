@@ -4,6 +4,7 @@ import {fmtDuration} from '../format';
 import {useLookups} from '../hooks';
 import {todayISO} from '../model/dates';
 import {backlogItems, findTasks, isItemDone} from '../model/selectors';
+import type {Item} from '../model/types';
 import {useStore} from '../store';
 
 /**
@@ -15,12 +16,15 @@ export function TaskPicker({
   itemId,
   onPick,
   onSave,
+  first,
   children,
 }: {
   itemId?: string;
   onPick(itemId: string | undefined): void;
   /** Enter on the chosen task. */
   onSave(): void;
+  /** Tasks listed before the others until something's typed. */
+  first?: Item[];
   children?: ReactNode;
 }) {
   const items = useStore(s => s.data.items);
@@ -35,10 +39,10 @@ export function TaskPicker({
     () => ({items, projects, allocations}),
     [items, projects, allocations],
   );
-  const matches = useMemo(
-    () => findTasks(data, query, today),
-    [data, query, today],
-  );
+  const matches = useMemo(() => {
+    const found = findTasks(data, query, today);
+    return first && !query.trim() ? [...new Set([...first, ...found])] : found;
+  }, [data, query, today, first]);
   const remaining = useMemo(
     () => new Map(backlogItems(data, today).map(b => [b.item.id, b.remaining])),
     [data, today],

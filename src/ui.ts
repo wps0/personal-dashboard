@@ -106,6 +106,9 @@ interface UiState {
   dialog:
     'help' | 'goto' | 'usos' | 'curriculum' | 'prompt' | 'conflicts' | null;
   setDialog(d: UiState['dialog']): void;
+  /** The timer's card, under its button in the header. */
+  timerCard: boolean;
+  setTimerCard(open: boolean): void;
   /** The project whose USOS classes are under review; all projects if null. */
   usosProjectId: string | null;
   reviewUsos(projectId?: string): void;
@@ -153,6 +156,8 @@ export const useUi = create<UiState>()((set, get) => ({
   openItemId: null,
   openEventId: null,
   editingEvent: false,
+  timerCard: false,
+  setTimerCard: timerCard => set({timerCard}),
   openGoogleKey: null,
   draft: null,
   hidden: loadList(HIDDEN_KEY),

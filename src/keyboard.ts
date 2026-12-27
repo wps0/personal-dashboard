@@ -10,6 +10,7 @@ import {actionFor, adjacentPage} from './shortcuts';
 import {useStore} from './store';
 import {undoLast} from './toast';
 import {nextHourDraft, useUi} from './ui';
+import {toggleTimer} from './timer';
 
 /** What "next / previous / today / go to date / create / view" mean on the current page. */
 interface NavTarget {
@@ -240,6 +241,9 @@ export function useGlobalShortcuts(route: Route) {
           ui.setDraft(nextHourDraft());
           navigate({name: 'calendar'});
         }
+        break;
+      case 'timer':
+        toggleTimer();
         break;
       case 'move':
         // Radio buttons and sliders use the arrows themselves.

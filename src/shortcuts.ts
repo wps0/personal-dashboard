@@ -7,6 +7,7 @@ type Action =
   | {type: 'today'}
   | {type: 'goto'}
   | {type: 'create'}
+  | {type: 'timer'}
   | {type: 'help'}
   | {type: 'undo'}
   | {type: 'page'; page: Page}
@@ -65,6 +66,8 @@ export function actionFor(e: KeyLike): Action | null {
       return {type: 'goto'};
     case 'c':
       return {type: 'create'};
+    case 's':
+      return {type: 'timer'};
     case '?':
       return {type: 'help'};
     case 'd':
@@ -116,6 +119,7 @@ export const SHORTCUT_HELP: {group: string; keys: [string, string][]}[] = [
     group: 'Actions',
     keys: [
       ['c', 'Create event (or a task in a project)'],
+      ['s', 'Start or stop the timer'],
       ['↑ ↓ ← →', 'Move between blocks'],
       ['e / Enter', 'Open the selected block'],
       ['Space', 'Toggle the selected session done'],

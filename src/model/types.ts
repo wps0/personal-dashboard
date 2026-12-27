@@ -34,6 +34,7 @@ export type WorkSpan = pb.WorkSpan;
 export type ItemSource = pb.ItemSource;
 export type Allocation = pb.Allocation;
 export type CalendarEvent = pb.CalendarEvent;
+export type Timer = pb.Timer;
 export type UsosSettings = pb.UsosSettings;
 
 /** A record's fields as plain values, as `create()` accepts them. */

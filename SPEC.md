@@ -61,6 +61,8 @@ WorkSpan        { date, start, end, note?, hours? }   the work log: time actuall
   task on a day of that week uses up its pick first.
 - **Actuals.** Checking off an allocation logs `actualHours = plannedHours`.
   You can edit the number if it differed.
+- **Timers.** A session being timed is `{ startedAt, itemId?, kind, title? }`
+  (3.12): for a task, or by its kind an event, reserved time or work.
 - **Item completion** is independent of its allocations. An item is done only
   when it is marked done, because you may finish early or need an extra session.
 - **Status** (every item kind): To do → In progress → Done. Older lecture stages migrate on load (watched → in progress; notes/revised → done).
@@ -810,6 +812,30 @@ each project is due.
   weeks, never before this one.
 - **Phone**: the weeks as a list, each with its hours, capacity and what's
   due, opening to its hours by project.
+
+### 3.12 Session timer
+
+For writing down what was done when, without stopping to type it: **Start
+timer** in the header of every page, or `s`, starts one at once. It's saved
+with the rest of the data, so it survives a reload and can be stopped on
+another device.
+
+- **While it runs**, the header shows how long and what for, and ■ (or `s`)
+  stops it. A click on it opens its card: what it's for, when it started, and
+  “it ended earlier” for one stopped too late.
+- **What it's for**, then or any time later: a **task** (the ones planned for
+  that day first), an **event**, **reserved** time or **work** (the work log).
+- **Stopping it** puts the time in the calendar, from the minute it started
+  to the minute it ended; under a minute saves nothing. For a task it's a
+  done session with those hours: the one planned for that task that day if
+  it's still open, otherwise a new one. At midnight it's split in two.
+- **Not said yet**: it's an event called “Timed session”, and the header
+  counts them (“2 to assign”) until each is given a task, a title or another
+  kind there, or in its own card in the calendar.
+- After 12 hours (`TIMER_FORGOTTEN_HOURS`) it was probably forgotten:
+  stopping it asks when it ended.
+- There's one timer at a time. If two devices each started one before they
+  synced, both are kept, and the card lists the other.
 
 ## 4. Integrations (v2)
 

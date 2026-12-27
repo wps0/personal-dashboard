@@ -1,3 +1,4 @@
+import {eventTitle} from '../event_title';
 import {ChevronLeft, ChevronRight, Flag, Plus} from 'lucide-react';
 import {
   useEffect,
@@ -244,7 +245,7 @@ export function TodayView({date}: {date?: ISODate}) {
             color={eventStyle(e.color).background}
             onOpen={() => useUi.getState().openEvent(e.id)}
           >
-            {e.title || '(No title)'}
+            {eventTitle(e)}
           </Row>
         ))}
         {agenda.googleAllDay.map(e => (
@@ -384,7 +385,7 @@ function TimedEntry({
           faded={past}
           onOpen={() => useUi.getState().openEvent(event.id)}
         >
-          {event.title || '(No title)'}
+          {eventTitle(event)}
         </Row>
       );
       break;
