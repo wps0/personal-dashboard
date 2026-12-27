@@ -1,5 +1,5 @@
 import {fmtDuration} from '../format';
-import {monthName, shortDate} from '../model/dates';
+import {formatDateTime, monthName, shortDate} from '../model/dates';
 import {weekOf} from '../model/picks';
 import type {AppData, ItemGroup} from '../model/types';
 import {same, withoutOrphans, type Conflict} from './merge';
@@ -58,6 +58,7 @@ const FIELDS: Record<string, string> = {
   collapsed: 'folded',
   ungroupedCollapsed: '“No group” folded',
   text: 'text',
+  startedAt: 'start',
   workTarget: 'weekly work target',
   weekWorkTargets: 'week’s work target',
   planCapacity: 'capacity',
@@ -135,6 +136,11 @@ export function describe(c: Conflict, data: AppData): ConflictView {
     case 'workLog': {
       const w = find(data.workLog);
       what = `Work log${w?.date ? ` on ${shortDate(w.date as string)}` : ''}${w?.start ? `, ${w.start as string} – ${w.end as string}` : typeof w?.hours === 'number' ? `, ${fmtDuration(w.hours)}` : ''}`;
+      break;
+    }
+    case 'timers': {
+      const t = find(data.timers);
+      what = `Timer${t ? ` started ${formatDateTime(new Date(t.startedAt as string))}` : ''}`;
       break;
     }
     case 'dayNotes':

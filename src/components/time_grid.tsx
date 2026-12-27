@@ -33,6 +33,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import {eventTitle} from '../event_title';
 import {fmtDuration} from '../format';
 import {
   useCapacities,
@@ -1463,7 +1464,7 @@ const EventBlock = memo(function EventBlock({
         >
           <BlockLabel
             height={height}
-            title={event.title}
+            title={eventTitle(event)}
             start={event.start}
             details={timesLabel(resizing ?? event)}
           />

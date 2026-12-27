@@ -14,6 +14,7 @@ import {
   LONG_PRESS_MS,
   LONG_PRESS_SLOP_PX,
   PLAN_DAYS,
+  NOW_CHECK_MS,
 } from './config';
 import * as pb from './gen/dashboard/data_pb';
 import {capacityFor, plannedOnDay, type CapacityInfo} from './model/capacity';
@@ -251,6 +252,23 @@ function subscribeToday(onChange: () => void) {
 /** Today's date, changing at midnight so an app left open overnight moves on to the new day. */
 export function useToday(): ISODate {
   return useSyncExternalStore(subscribeToday, todayISO);
+}
+
+function subscribeMinute(onChange: () => void) {
+  const timer = window.setInterval(onChange, NOW_CHECK_MS);
+  document.addEventListener('visibilitychange', onChange);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', onChange);
+  };
+}
+
+/** The current minute; re-renders as it changes. */
+export function useNow(): Date {
+  const minute = useSyncExternalStore(subscribeMinute, () =>
+    Math.floor(Date.now() / 60_000),
+  );
+  return useMemo(() => new Date(minute * 60_000), [minute]);
 }
 
 /**

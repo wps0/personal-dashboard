@@ -28,6 +28,8 @@ import {
 import {importGroup, statusLabel} from './model/selectors';
 import {plannedWork, targetKey, weekHours, weekTarget} from './model/work';
 import {useStore} from './store';
+import {eventTitle} from './event_title';
+import {assignTime} from './timer';
 import {withUndo} from './toast';
 import {meetingHours, taskFromMeeting, type Proposal} from './usos/usos';
 import {timesFrom} from './model/pieces';
@@ -177,10 +179,10 @@ export function deleteEvent(e: CalendarEvent, scope: Scope = 'this') {
   const {date} = parseKey(e.id);
   const message =
     date === undefined || scope === 'all'
-      ? `Deleted “${e.title}”`
+      ? `Deleted “${eventTitle(e)}”`
       : scope === 'this'
-        ? `Deleted “${e.title}” on ${formatMedium(date)}`
-        : `Deleted “${e.title}” from ${formatMedium(date)} on`;
+        ? `Deleted “${eventTitle(e)}” on ${formatMedium(date)}`
+        : `Deleted “${eventTitle(e)}” from ${formatMedium(date)} on`;
   withUndo(message, () =>
     s().setEvents(deleteFromEvents(s().data.events, e.id, scope)),
   );
@@ -224,7 +226,11 @@ export function eventToTask(
       ]);
       if (hours === undefined)
         s().addAllocation(id, e.date, ALL_DAY_TASK_SESSION_HOURS);
-      else s().addAllocation(id, e.date, hours, e.start);
+      else {
+        const session = s().addAllocation(id, e.date, hours, e.start);
+        if (e.timed)
+          s().updateAllocation(session, {done: true, actualHours: hours});
+      }
       s().setEvents(deleteFromEvents(s().data.events, e.id, 'this'));
     },
   );
@@ -254,6 +260,9 @@ export function addSessionFor(
  * One undo step.
  */
 export function eventToSession(e: CalendarEvent, itemId: string) {
+  // Timed: time spent, not planned.
+  if (e.timed && !e.recurrence)
+    return assignTime(e, {itemId, kind: pb.TimerKind.UNSPECIFIED});
   const item = s().data.items.find(i => i.id === itemId);
   const hours = eventHours(e);
   if (!item || hours === undefined) return;

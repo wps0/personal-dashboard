@@ -12,6 +12,7 @@ import type {
   Item,
   ItemGroup,
   ItemInit,
+  Timer,
   WorkSpan,
   Project,
   UsosSource,
@@ -128,6 +129,12 @@ interface Actions {
     patch: Partial<Pick<WorkSpan, 'start' | 'end' | 'note' | 'hours'>>,
   ): void;
   deleteWorkSpan(id: string): void;
+
+  /** Starts timing a session, now; returns its id. */
+  addTimer(): string;
+  updateTimer(id: string, patch: Partial<Omit<Timer, 'id'>>): void;
+  deleteTimer(id: string): void;
+
   /** The default weekly target (0: none) and the label of planned work. */
   setWorkSettings(patch: {workTarget?: number; workLabel?: string}): void;
   /** Shows Google Tasks on the calendar, or stops (see google/tasks_setting.ts). */
@@ -589,6 +596,20 @@ export const useStore = create<State>()((set, get) => {
       update(d => ({workLog: patchById(d.workLog, id, patch)})),
     deleteWorkSpan: id =>
       update(d => ({workLog: d.workLog.filter(s => s.id !== id)})),
+    addTimer: () => {
+      const id = uid();
+      update(d => ({
+        timers: [
+          ...d.timers,
+          createMessage(pb.TimerSchema, {id, startedAt: now()}),
+        ],
+      }));
+      return id;
+    },
+    updateTimer: (id, patch) =>
+      update(d => ({timers: patchById(d.timers, id, patch)})),
+    deleteTimer: id =>
+      update(d => ({timers: d.timers.filter(t => t.id !== id)})),
     setWorkSettings: patch =>
       update(d => ({settings: {...d.settings, ...patch}})),
     setGoogleTasks: on =>

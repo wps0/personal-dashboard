@@ -33,6 +33,28 @@ message AppData {
   optional Settings settings = 9;
   // The work log: stretches of time actually worked.
   repeated WorkSpan work_log = 10;
+  // Sessions being timed. One at a time, unless two devices each started one
+  // before they synced.
+  repeated Timer timers = 11;
+}
+
+// A session being timed. Stopping it puts it in the calendar.
+message Timer {
+  string id = 1;
+  string started_at = 2;
+  // The task it's for. Unset: kind and title say what it is.
+  optional string item_id = 3;
+  TimerKind kind = 4;
+  // An event's title, reserved time's label or the note on logged work.
+  optional string title = 5;
+}
+
+enum TimerKind {
+  // An event. Without a title, it's not known yet what the time is for.
+  TIMER_KIND_UNSPECIFIED = 0;
+  TIMER_KIND_RESERVED = 1;
+  // Goes to the work log.
+  TIMER_KIND_WORK = 2;
 }
 
 // A stretch of time actually worked, within one day.
@@ -189,6 +211,9 @@ message CalendarEvent {
   optional string series_id = 11;
   optional string series_date = 12;
   EventKind kind = 13;
+  // Recorded by the timer. Until it has a title or becomes something else,
+  // the app offers to say what it was for.
+  optional bool timed = 14;
 }
 
 enum EventKind {

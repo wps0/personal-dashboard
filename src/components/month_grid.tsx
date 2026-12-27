@@ -1,3 +1,4 @@
+import {eventTitle} from '../event_title';
 import {MONTH_CELL_ENTRIES} from '../config';
 import {DragCancel} from '../drag_cancel';
 import {
@@ -340,7 +341,7 @@ const EventChip = memo(function EventChip({event}: {event: CalendarEvent}) {
               <span className="text-dim tabular-nums">{event.start}</span>
             </>
           )}
-          <span className="truncate">{event.title}</span>
+          <span className="truncate">{eventTitle(event)}</span>
         </div>
       </PopoverAnchor>
       {open && (
@@ -417,7 +418,7 @@ function Ghost({entry}: {entry: Entry}) {
   const lookups = useLookups();
   const title =
     entry.kind === 'event'
-      ? entry.event.title
+      ? eventTitle(entry.event)
       : entry.kind === 'google'
         ? entry.ev.title
         : (lookups.item(entry.alloc.itemId)?.title ?? '');

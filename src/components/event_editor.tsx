@@ -70,6 +70,7 @@ import {TaskPicker} from './task_picker';
 import {TimeSelect} from './time_select';
 import {MoveBar} from './ui/move_bar';
 import {Select} from './ui/select';
+import {eventTitle} from '../event_title';
 import {fmtDuration, KIND_OPTIONS} from '../format';
 import {unreachable} from '../unreachable';
 
@@ -597,7 +598,7 @@ function EventView({
         <Swatch event={event} reserved={reserved} />
         <div className="min-w-0 flex-1">
           <h2 className="text-lg leading-snug break-words text-strong">
-            {event.title || (reserved ? 'Reserved' : '(No title)')}
+            {eventTitle(event)}
           </h2>
           <p className="mt-0.5 text-[13px] text-fg">{when}</p>
           {event.recurrence && (
