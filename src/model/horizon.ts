@@ -372,6 +372,6 @@ export function planSummary(
   const even = run.every(w => hours(w.capacity!) === room);
   return {
     main: `${when} your plans need ${hours(total(w => w.need) / run.length)} a week. Your capacity is ${room}${even ? '' : ' on average'}.`,
-    rest: `That’s ${hours(total(w => w.over))} over in all. ${also}`.trim(),
+    rest: `That’s ${hours(total(w => w.over))} overallocated in all. ${also}`.trim(),
   };
 }

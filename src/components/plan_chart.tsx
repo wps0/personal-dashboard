@@ -135,7 +135,7 @@ export function PlanChart({
           <div className={`${LEFT} flex flex-col text-[12px] text-dim`}>
             <span className="mt-auto text-right leading-[18px]">Week of</span>
             <AreaToggles className="h-(--strip) content-end gap-x-3 gap-y-0.5" />
-            <span className="text-right leading-[18px]">Hours needed</span>
+            <span className="text-right leading-[18px]">Estimate</span>
             {noted && <span className="h-[18px]" />}
           </div>
           <div
