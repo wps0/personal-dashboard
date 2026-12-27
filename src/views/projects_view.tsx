@@ -17,6 +17,7 @@ const MODE_NAME: Partial<Record<ProgressMode, string>> = {
   [ProgressMode.HOURS]: 'hours',
   [ProgressMode.MANUAL]: 'manual',
 };
+import {addProject} from '../actions';
 import {href, navigate} from '../router';
 import {useStore} from '../store';
 import {ProjectPanel} from './project_panel';
@@ -125,7 +126,7 @@ function AreaSection(props: {
     if (name.trim())
       navigate({
         name: 'projects',
-        id: useStore.getState().addProject(area.id, name.trim()),
+        id: addProject(area.id, name.trim()),
       });
     setAdding(false);
     setName('');
