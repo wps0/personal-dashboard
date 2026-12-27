@@ -1,14 +1,12 @@
 # Personal Dashboard — Spec
 
 One place for all ongoing life and professional projects: status, progress,
-deadlines, a weekly bullet-journal plan with hours per day, and (later) a
-two-way Google Calendar integration. Primary user: a working SWE-SRE who also
-studies CS and accumulates a backlog of lectures and projects.
+deadlines, and a weekly bullet-journal plan with hours per day, next to a
+**read-only** view of Google Calendar. Primary user: a working SWE-SRE who
+also studies CS and accumulates a backlog of lectures and projects.
 
-Status (2026-10-13): v1–v1.6 are implemented: the local app, keyboard
-shortcuts, a **read-only** Google Calendar integration, a quality and polish
-pass, and the USOS timetable import (4.2); from v2, Google Drive sync (4.3).
-See README.md for running and deploying it.
+Status (2026-12-27): in daily use. What's built and what's next is in the
+roadmap (5). See README.md for running and deploying it.
 
 ## 1. Architecture
 
@@ -172,7 +170,7 @@ start in Settings is for the calendar):
 ```
 
 Each day box is a hybrid of three parts:
-1. Calendar events (read-only, in v2) at the top.
+1. Calendar events (read-only) at the top. Not built yet (5).
 2. Structured blocks ("Lecture 5 – OS · 2h", with a checkbox and a link to its
    project). These are allocations. On hover, **complete** marks the whole
    task done (the checkbox ticks off only the session) and **×** takes the
@@ -530,8 +528,7 @@ and details, as tabs in the side panel.
 - **Event colours:** a local event can take one of Google Calendar's 11
   event colours (Tomato … Graphite), picked from the colour dot in the
   card's "Events" row, like Google's calendar row; unset is the default event
-  colour. The stored values are Google's own colorId, so a colour carries
-  over as is once events sync with Google.
+  colour. The stored values are Google's own colorId.
 - **Google calendars** (read-only, 4.1) appear in all views in their own
   colours, with a sidebar section to show or hide each one and refresh. An
   event with its own colour is drawn in it; all-day chips start with a strip
@@ -659,7 +656,8 @@ its 3 projects").
 Counted in a browser for 37 everyday tasks, from a fresh Home page with the
 sample data. One action is a click, key press, drag, scroll or typed field.
 Google's own screens and Drive sync were counted from the code. Verdict: it
-works, but it takes too much clicking around (see the TODO in 5).
+works, but it takes too much clicking around. What has been done about it
+since, and what hasn't, is in 5.
 
 **Quick already:** today's plan 0 (desktop); check off a session 1; open a
 project from Home 1; move or time-block a session 1 drag; add an event 3;
@@ -815,8 +813,8 @@ each project is due.
 
 ### 4.1 Google Calendar (personal account only)
 
-**Today: read-only (v1.4).** Deliberately, so we see how it works before
-asking for write access.
+**Read-only (v1.4), and it stays that way:** the app never asks for access to
+change your calendars. A two-way sync was planned at first, and dropped.
 - **Scopes:** only `calendar.events.readonly` and
   `calendar.calendarlist.readonly` (least privilege). Sign-in fails with an
   explanation if either is unticked on the consent screen. Sign-out revokes
@@ -855,35 +853,31 @@ asking for write access.
     they are, not moved by the time zone. Undated tasks aren't shown.
   - Fetched per visible range like events (5 minutes fresh, Refresh
     reloads them); the Cloud project needs the Google Tasks API enabled.
-
-**Later (v2): two-way.**
-- Create and edit events (the local events become Google events).
-- **Time blocks.** Optionally mirror allocations as events in a dedicated
-  "Study/Projects" calendar.
-- **Assignment deadlines in their own calendar.** Every task of kind
-  Assignment with a due date is an all-day event on its due date in the
-  calendar set in Settings → Google Calendar. Off until turned on there.
-  - **Kept in step:** a new due date moves the event, and a new title
-    renames it. Clearing the due date, changing the kind or deleting the
-    task removes the event. A done assignment's event stays, marked ✓, as
-    its due chip stays on the app's calendar.
-  - **One way:** the app writes these events and never reads changes back.
-    An edit made in Google is overwritten.
-  - **Least privilege:** `calendar.app.created` lets the app make its own
-    secondary calendars and change events only on them; it can't see or
-    change any other calendar. The scope is asked for only when this is
-    turned on, like `drive.file` for sync (4.3). So "the calendar set in
-    Settings" is one the app created there (**Create calendar**, named
-    "Deadlines" by default). Writing into an existing calendar would need
-    `calendar.events`, which can change every calendar, so it isn't
-    offered.
-  - **No duplicates across devices:** each event carries its task's id (a
-    private extended property). A device brings the calendar in step by
-    listing it, adding what's missing, updating what changed and removing
-    the rest, so nothing has to remember which event is which. Only devices
-    signed in with that permission write; the others leave it alone.
-- Work (corp) calendar is out of scope because the corp account blocks
+- **Work (corp) calendar** is out of scope because the corp account blocks
   third-party OAuth apps.
+
+**Maybe later: assignment deadlines in a calendar of their own.** The one
+thing the app may write, and only to a calendar it made itself. Every task
+of kind Assignment with a due date would be an all-day event on its due date
+there. Off until turned on in Settings → Google Calendar.
+- **Kept in step:** a new due date moves the event, and a new title
+  renames it. Clearing the due date, changing the kind or deleting the
+  task removes the event. A done assignment's event stays, marked ✓, as
+  its due chip stays on the app's calendar.
+- **One way:** the app writes these events and never reads changes back.
+  An edit made in Google is overwritten.
+- **Least privilege:** `calendar.app.created` lets the app make its own
+  secondary calendars and change events only on them; it can't see or
+  change any other calendar. The scope is asked for only when this is
+  turned on, like `drive.file` for sync (4.3). The calendar is made in
+  Settings (**Create calendar**, named "Deadlines" by default). Writing
+  into an existing calendar would need `calendar.events`, which can change
+  every calendar, so it isn't offered.
+- **No duplicates across devices:** each event carries its task's id (a
+  private extended property). A device brings the calendar in step by
+  listing it, adding what's missing, updating what changed and removing
+  the rest, so nothing has to remember which event is which. Only devices
+  signed in with that permission write; the others leave it alone.
 
 ### 4.2 USOSWeb timetable ✅
 - **Source** (Settings → USOS timetable): one of the user's Google calendars
@@ -1000,24 +994,34 @@ Google Drive sync.
     Markdown renderer load separately.
   - Phone layout fixes (see Devices in 1).
 - **v1.6 — USOS timetable import.** ✅ See 4.2.
-- **v2 — Google.** ✅ Drive sync (4.3). Still to come: Calendar two-way (the
-  local events become Google events, time blocks go to a "Study/Projects"
-  calendar, and assignment deadlines to a calendar of their own, see 4.1),
-  Google events in the week journal's day boxes (3.2).
-- **Next — UX rework (TODO).** Make Home the place where planning happens,
-  cutting the counts in 3.9. Ideas, each a small change of its own:
-  - A "To plan" backlog on Home with a **Plan ▾** menu (Today / Tomorrow /
-    date) and dragging onto Home's calendar: planning 2 clicks or 1 drag
-    (phone 2), time-blocking 1.
-  - One-click status pill on rows (To do → In progress → Done): 1.
+- **v2 — Google.** ✅ Drive sync (4.3) and Google Tasks (4.1). The calendar
+  stays read-only (4.1).
+- **Since v2** ✅
+  - Planning: suggested sessions, spread backward from the due date (3.5);
+    the long-term plan (3.11); tasks picked for a week before they have a
+    day (3.2).
+  - The work log (3.10).
+  - Calendar: repeating events, reserved time as events, event colours, one
+    kind of entry turned into another (3.4).
+  - Tasks from text, with Google Gemini: a course description from USOS
+    (5.2), or a prompt of your own (5.4). Groups for a project's items (3.3).
+  - Phones: Home as an agenda, the week and a project's tasks as lists, the
+    undo bar (3.0, 3.2, 3.3, 3.6). Installable, and usable offline (1).
+- **Next — UX rework.** Make Home the place where planning happens, cutting
+  the counts in 3.9.
+  - ✅ **To plan** on Home with a Plan menu, and planned sessions dragged onto
+    Home's calendar (3.0); a task's status in its row, on phones with one tap
+    (3.3); signing in again from any page (3.0); on phones, missed sessions
+    to Today or Tomorrow, "+" on Home, and the calendar's layers.
+  - Drag a task from **To plan** onto Home's calendar: planned with a time
+    in 1.
   - Today's day note on Home: 2.
   - "Add log note" on the toast after checking off a session: 3.
-  - Quick add from any page (`n` or a header "+"), understanding text such
+  - Quick add from any page (a key, or a header "+"), understanding text such
     as `Problem set 3 #OS due fri ~2h`: 3.
-  - A "Reconnect Google" chip in the header on every page: 1.
-  - Phone: "→ Today / → Tomorrow" on missed sessions, focus the event title,
-    a month picker in the Calendar title, a floating "+", a bigger tap target
-    on short events, calendar layers reachable.
+  - Calendar events in the week journal's day boxes (3.2).
+  - Phone: a month picker in the Calendar title, a "+" on the Calendar page,
+    a bigger tap target on short events.
   - Keyboard: start the selection on today's first planned row; let the `c`
     card take text like `15:00 Gym tomorrow`; arrow keys in the mini month.
 - **TODO — own subdomain.** Move the app from the shared `wps0.github.io`
@@ -1025,25 +1029,20 @@ Google Drive sync.
   Enforce HTTPS), and authorise only that origin in the OAuth client. Until
   then it must stay the account's only Pages site (see 6). Moving changes the
   origin, so each device starts empty there: sync from Drive, or export first.
-- ✅ **Suggested scheduling:** a backward-from-deadline spread, per task
-  (3.5).
 - **Later.** Timers,
   more card metrics (at-risk indicator, hours this week, backlog count),
-  search, multi-day all-day events drawn as one spanning bar.
+  search, multi-day events as one bar in the Month view too.
 - **Long-term.**
   - Moodle integration: deadlines from Moodle's calendar export, read like
     the USOS timetable (through Google Calendar), as assignment tasks after
     a review; not the web-service API, whose token isn't read-only.
     Research and plan in `docs/moodle.md`.
-  - ✅ Curriculum import: turn a course description pasted from USOS into
-    class items, with Google Gemini doing the extraction (see 5.2).
   - Phone app (React Native, Expo), alongside the PWA: a home-screen widget,
     reminders and longer Google sessions, sharing the model, store and sync
     with the web app. Design and open questions in `docs/phone_app.md`.
   - RSS feed client: a reader pane for course, blog and release feeds.
     Fetching feeds needs a CORS proxy or a small backend, which this
     serverless app avoids today, so it needs a design decision first.
-- **Planned.** Class photos (5.3) and tasks from a prompt (5.4).
 - **Climbing log** ✅: a separate app in this repository (`/climb/`), for
   bouldering at gyms and on boards, on a phone, linked from the dashboard
   and back (only linked: its data is kept apart, on the device and on
@@ -1191,81 +1190,6 @@ compares Gemini's output against the `*.expected.json` files.
 - **Linking to the USOS timetable.** Should imported lectures be matched to
   USOS timetable events in order, so each gets its `heldOn` date
   automatically?
-
-### 5.3 Class photos (planned)
-
-Agreed design; not built yet.
-
-Photos of the board or slides, attached to a course (any project). Android
-only: in Chrome and the installed app. iPhone isn't supported.
-
-**Storage: Google Drive only**
-- Photos need Drive sync connected. They use the same `drive.file`
-  permission, so nothing new is asked for. Without Drive, the Photos tab
-  offers **Connect**.
-- **Layout:** `Dashboard photos / <project id> / <photo id>.jpg`, with
-  thumbnails in `Dashboard photos / <project id> / thumbnails / <photo id>.jpg`.
-  The project id is the project's UUID, which never changes, so renaming a
-  course keeps its folder. Folders and files are found by app properties,
-  not by name.
-- **As taken:** photos are uploaded full size, with all their metadata,
-  location included. Large ones use Drive's resumable upload.
-- **Thumbnails:** about 400 px JPEGs, made on the phone and uploaded next to
-  the photos.
-- **No copy on the device:** thumbnails and photos are fetched from Drive
-  when shown and dropped afterwards.
-- **Per-photo details** (when it was taken, the caption, the transcript)
-  live on the Drive file itself (app properties and description), not in
-  the app data. The data model doesn't change: a course's photos are the
-  files in its folder. (Agreed.) So everything about photos, even a
-  course's photo count, needs a connection; offline, the Photos tab says
-  so.
-
-**Adding photos:** only photos already taken, picked from the phone's
-gallery. The app doesn't take photos itself.
-- **Add photos** (on Home, and in a course's Photos tab) picks many photos
-  at once.
-- Each is matched to the course whose class was on when it was taken (from
-  the USOS timetable or the class's session on the calendar). The photo's
-  own time is used, or the file's.
-- A review comes first: "12 → Operating Systems, 8 → Networks, 3
-  unmatched". You pick a course for the unmatched ones; from a course's
-  tab, they start in that course.
-- Nothing is uploaded before you confirm. The photos stay in the gallery,
-  so an upload interrupted by a lost connection can just be retried.
-- **Android share sheet:** the installed app is a share target, so Gallery →
-  Share → Dashboard opens the same review.
-
-**Viewing**
-- A **Photos** tab in the project panel, next to Items, Description and
-  Log: thumbnails by day, newest first.
-- Clicking one opens a full-screen viewer: swipe or arrow keys, caption,
-  and delete with Undo. Deleting moves the file to Drive's trash, and Undo
-  restores it.
-
-**Gemini transcription**
-- **Transcribe** on a photo sends it to Gemini (the key and model from 5.2).
-  It returns the board or slide as Markdown, with formulas as LaTeX.
-- The text is shown under the photo, editable, and saved as the photo's
-  description in Drive. **Add to course notes** appends it to the project's
-  description under a dated heading.
-- It runs only when clicked, and the dialog says the photo goes to Google.
-
-**Export**
-- **Export with photos** (Settings): a ZIP with the data file and every
-  photo, laid out as in Drive, plus an index naming the course of each
-  project id.
-- **Download photos** (a course's Photos tab): a ZIP of that course's
-  photos.
-- Both download from Drive, so they need a connection. Android can't stream
-  a download to disk, so a large export comes in parts.
-
-**Security:** no new Google permission. The page's content policy allows
-`blob:` images. Photos go only to Drive, and to Gemini when transcribing.
-
-**Not now:** taking photos in the app, shrinking photos or removing their
-location, a copy on the device, iPhone, attaching photos to tasks, PDF export. Other files (e.g.
-PDF slides) maybe later.
 
 ### 5.4 Tasks from a prompt ✅
 
