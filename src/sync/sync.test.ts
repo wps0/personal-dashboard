@@ -149,6 +149,60 @@ describe('syncOnce', () => {
     expect(same(phone.data, laptop.data)).toBe(true);
   });
 
+  it.each<[string, (d: AppData) => void]>([
+    [
+      'work log',
+      d =>
+        d.workLog.push(
+          create(pb.WorkSpanSchema, {id: 'w', date: '2026-10-12', hours: 8}),
+        ),
+    ],
+    [
+      'week’s capacity note',
+      d =>
+        (d.settings.weekCapacity['2026-10-12'] = create(pb.WeekCapacitySchema, {
+          note: 'Exams',
+        })),
+    ],
+    [
+      'day’s capacity',
+      d =>
+        (d.settings.dayCapacity['2026-10-13'] = create(pb.DayCapacitySchema, {
+          override: 0,
+        })),
+    ],
+    ['plan’s capacity', d => (d.settings.planCapacity = 0)],
+    ['work target', d => (d.settings.workTarget = 40)],
+    ['week’s target', d => (d.settings.weekWorkTargets['2026-10-12'] = 0)],
+    ['work label', d => (d.settings.workLabel = 'Office')],
+    [
+      'timetable link',
+      d =>
+        (d.settings.usos.source = {
+          case: 'icalUrl',
+          value: 'https://example.com/plan.ics',
+        }),
+    ],
+  ])('asks when a device has nothing but its own %s', async (_, own) => {
+    await new Device(sample(), drive).sync();
+    const other = new Device(edit(emptyData(), own), drive);
+    expect((await other.sync()).kind).toBe('choose');
+  });
+
+  it('doesn’t ask when a device has only picked its views', async () => {
+    await new Device(sample(), drive).sync();
+    const other = new Device(
+      edit(emptyData(), d => {
+        d.settings.defaultEventMinutes = 30;
+        d.settings.defaultCalendarView = pb.CalendarView.DAY;
+        d.settings.weekStart = pb.Weekday.MONDAY;
+        d.settings.googleTasks = true;
+      }),
+      drive,
+    );
+    expect((await other.sync()).kind).toBe('pulled');
+  });
+
   it('can replace a device’s data with Drive’s on the first sync', async () => {
     const laptop = new Device(sample(), drive);
     await laptop.sync();

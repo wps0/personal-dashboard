@@ -24,18 +24,29 @@ export type SyncBase = Base<AppData>;
 export type SyncResult = Result<AppData>;
 
 /**
- * Nothing worth keeping yet: a fresh install (settings aside). A cleared
- * note stays as '', which is nothing too.
+ * Nothing worth keeping yet: the data is a fresh install's. Any difference
+ * counts, so a field added later does too. Left out are settings picked from
+ * a list, and cleared notes, which stay as ''.
  */
 function isBlank(d: AppData) {
-  return (
-    !d.areas.length &&
-    !d.projects.length &&
-    !d.items.length &&
-    !d.events.length &&
-    !Object.values(d.dayNotes).some(Boolean) &&
-    !Object.values(d.monthNotes).some(Boolean)
+  const fresh = emptyData();
+  const {defaultEventMinutes, defaultCalendarView, weekStart, googleTasks} =
+    d.settings;
+  const picked = {
+    defaultEventMinutes,
+    defaultCalendarView,
+    weekStart,
+    googleTasks,
+  };
+  return same(
+    {...d, dayNotes: written(d.dayNotes), monthNotes: written(d.monthNotes)},
+    {...fresh, settings: {...fresh.settings, ...picked}},
   );
+}
+
+/** The notes with some text. */
+function written(notes: Record<string, string>) {
+  return Object.fromEntries(Object.entries(notes).filter(([, text]) => text));
 }
 
 /** How the dashboard's data is stored, merged and compared, for its sync. */
