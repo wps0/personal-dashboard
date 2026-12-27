@@ -152,12 +152,14 @@ function TimeSelectImpl({
   const commit = (typed: string) => {
     const t = typedTime(typed, end);
     if (t && fits(t) && t !== value) onChange(t);
-    else setText(isTime ? show(value) : '');
+    setText(isTime ? show(value) : '');
     close();
   };
   const pick = (t: string) => {
     if (t !== value) onChange(t);
-    setText(show(t));
+    // Until the new value comes back: it may be another one (work past
+    // midnight ends at midnight, and goes on the next day).
+    setText(isTime ? show(value) : '');
     close();
     // Done with the field, as Enter in any field here: Ctrl+Z undoes the
     // change again rather than the typing.

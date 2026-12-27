@@ -53,6 +53,20 @@ export function piecesOf(times: EventTimes): DayPiece[] {
   return [evening, {date: addDays(date, 1), start: 0, end, wraps, tail: true}];
 }
 
+/** These times cut at midnight: one range, or one on each of two days. */
+export function splitAtMidnight(times: EventTimes): EventTimes[] {
+  return piecesOf(times).map(pieceTimes);
+}
+
+/** A piece's own times, within its day. */
+export function pieceTimes({date, start, end}: DayPiece): EventTimes {
+  return {
+    date,
+    start: fromMinutes(start),
+    end: end === DAY_MIN ? MIDNIGHT_END : fromMinutes(end),
+  };
+}
+
 /** The days an event is drawn on. */
 export function datesOf(event: CalendarEvent): ISODate[] {
   return event.allDay ? [event.date] : piecesOf(event).map(p => p.date);

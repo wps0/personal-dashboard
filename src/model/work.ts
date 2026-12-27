@@ -4,9 +4,9 @@
  * targets.
  */
 import {addDays, MONDAY, startOfWeek} from './dates';
-import {piecesByDay} from './pieces';
+import {piecesByDay, pieceTimes} from './pieces';
 import {isReserved} from './reserved';
-import {endMinutes, toMinutes} from './time';
+import {endMinutes, fromMinutes, MIDNIGHT_END, toMinutes} from './time';
 import type {CalendarEvent, ISODate, Settings, WorkSpan} from './types';
 
 /** The label of reserved time that counts as planned work, unless set. */
@@ -32,6 +32,31 @@ export function spansOn(log: WorkSpan[], date: ISODate): WorkSpan[] {
   return log
     .filter(s => s.date === date)
     .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/**
+ * The next stretch to log on a day: the hour after its last one, or before
+ * its first if the last ends at midnight. Null if neither fits.
+ */
+export function nextStretch(
+  spans: Pick<WorkSpan, 'start' | 'end'>[],
+): {start: string; end: string} | null {
+  const last = spans.at(-1);
+  if (!last) return null;
+  const end = endMinutes(last.end);
+  if (end < 24 * 60 - 15)
+    return {start: last.end, end: fromMinutes(Math.min(end + 60, 24 * 60))};
+  const first = toMinutes(spans[0].start);
+  return first >= 60
+    ? {start: fromMinutes(first - 60), end: spans[0].start}
+    : null;
+}
+
+/** Whether `s` goes on from work that reached midnight the day before. */
+function isAfterMidnight(log: WorkSpan[], s: WorkSpan): boolean {
+  if (s.start !== '00:00') return false;
+  const eve = addDays(s.date, -1);
+  return log.some(o => o.date === eve && o.end === MIDNIGHT_END);
 }
 
 /** Hours logged from `from` to `to`, both included. */
@@ -82,7 +107,7 @@ export function weekLeft(
 
 /**
  * The planned work on `date`: its reserved events named with the work label
- * (ignoring case), earliest first. Ones past midnight are left out.
+ * (ignoring case), earliest first. Of one past midnight, the part on `date`.
  */
 export function plannedWork(
   events: CalendarEvent[],
@@ -91,15 +116,30 @@ export function plannedWork(
 ): {start: string; end: string}[] {
   const want = (label.trim() || DEFAULT_WORK_LABEL).toLowerCase();
   return (piecesByDay(events.filter(isReserved), [date]).get(date) ?? [])
-    .filter(s => !s.wraps && s.event.title.trim().toLowerCase() === want)
-    .map(s => ({start: s.event.start, end: s.event.end}))
+    .filter(p => p.event.title.trim().toLowerCase() === want)
+    .map(pieceTimes)
+    .map(({start, end}) => ({start, end}))
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
 /**
- * Hours of planned work in the week starting on `start` on the days nothing
- * is logged yet: once a day has a stretch logged, its log replaces its plan.
+ * The planned work on `date` that's still to log: once a day has anything
+ * logged, its log replaces its plan. Work going on from the night before
+ * replaces only the plan for that night, not the rest of the day's.
  */
+export function plannedLeft(
+  log: WorkSpan[],
+  events: CalendarEvent[],
+  date: ISODate,
+  label: string,
+): {start: string; end: string}[] {
+  const logged = log.filter(s => s.date === date);
+  if (logged.some(s => !isAfterMidnight(log, s))) return [];
+  const planned = plannedWork(events, date, label);
+  return logged.length ? planned.filter(p => p.start !== '00:00') : planned;
+}
+
+/** Hours of planned work still to log in the week starting on `start`. */
 export function weekPlannedHours(
   log: WorkSpan[],
   events: CalendarEvent[],
@@ -108,9 +148,8 @@ export function weekPlannedHours(
 ): number {
   let sum = 0;
   for (let i = 0; i < 7; i++) {
-    const date = addDays(start, i);
-    if (log.some(s => s.date === date)) continue;
-    for (const p of plannedWork(events, date, label)) sum += spanHours(p);
+    for (const p of plannedLeft(log, events, addDays(start, i), label))
+      sum += spanHours(p);
   }
   return sum;
 }
