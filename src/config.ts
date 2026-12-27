@@ -25,6 +25,7 @@ export const MISSED_ROWS = 20;
 export const PLAN_PACE_WEEKS = 8;
 /** The lengths the page offers, and the one it opens with. */
 export const PLAN_LENGTHS_WEEKS = [
+  {weeks: 5, label: 'Month'},
   {weeks: 13, label: 'Quarter'},
   {weeks: 22, label: 'Semester'},
   {weeks: 52, label: 'Year'},
@@ -44,6 +45,8 @@ export const PLAN_STRIP_MAX_PX = 360;
 export const PLAN_HOUR_PX = 6;
 /** A week narrower than this has no number on it. */
 export const PLAN_NUMBER_MIN_PX = 20;
+/** A week at least this wide names the tasks its hours are for. */
+export const PLAN_TASKS_MIN_PX = 90;
 /** What can wait: projects with nothing due in this many days after the week. */
 export const PLAN_WAIT_DAYS = 35;
 /** How many of them a week that's too full offers. */
