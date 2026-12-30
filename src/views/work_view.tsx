@@ -47,6 +47,8 @@ import type {ISODate, WorkSpan} from '../model/types';
 import {
   isHoursOnly,
   loggedHours,
+  nextStretch,
+  plannedLeft,
   plannedWork,
   spanHours,
   spansOn,
@@ -250,7 +252,8 @@ const WorkWeek = memo(function WorkWeek({
   const end = addDays(start, 6);
   const spans = useStore(
     useShallow(s =>
-      s.data.workLog.filter(w => w.date >= start && w.date <= end),
+      // The day before too: its work past midnight goes on into this week.
+      s.data.workLog.filter(w => w.date >= addDays(start, -1) && w.date <= end),
     ),
   );
   const events = useStore(s => s.data.events);
@@ -262,6 +265,10 @@ const WorkWeek = memo(function WorkWeek({
   const planned = useMemo(
     () => days.map(d => plannedWork(events, d, label)),
     [days, events, label],
+  );
+  const left = useMemo(
+    () => days.map(d => plannedLeft(spans, events, d, label)),
+    [days, spans, events, label],
   );
   const heading = `W${weekNumber(start)} · ${shortDate(start)} – ${shortDate(end)}`;
   return (
@@ -282,6 +289,7 @@ const WorkWeek = memo(function WorkWeek({
             future={d > today}
             spans={spansOn(spans, d)}
             planned={planned[i]}
+            left={left[i]}
           />
         ))}
       </ul>
@@ -418,6 +426,7 @@ function WorkDay({
   future,
   spans,
   planned,
+  left,
 }: {
   date: ISODate;
   isToday: boolean;
@@ -425,21 +434,23 @@ function WorkDay({
   future: boolean;
   spans: WorkSpan[];
   planned: {start: string; end: string}[];
+  /** The planned work still to log. */
+  left: {start: string; end: string}[];
 }) {
   const total = spans.reduce((sum, s) => sum + spanHours(s), 0);
-  const plan = planned.reduce((sum, p) => sum + spanHours(p), 0);
+  const plan = left.reduce((sum, p) => sum + spanHours(p), 0);
   const label = `${dayName(date)} ${shortDate(date)}`;
   // Hours just added, to type over.
   const [fresh, setFresh] = useState<string | null>(null);
   const add = () => {
-    // After the last stretch, or the planned work, or a usual day.
-    const last = spans.filter(s => !isHoursOnly(s)).at(-1);
-    if (last) {
-      const start = toMinutes(last.end);
-      if (start >= 24 * 60 - 15) return;
-      logWork(date, last.end, fromMinutes(Math.min(start + 60, 24 * 60 - 1)));
-    } else if (planned[0]) logWork(date, planned[0].start, planned[0].end);
-    else logWork(date, '09:00', '17:00');
+    // The planned work, or beside the stretches logged, or a usual day.
+    const timed = spans.filter(s => !isHoursOnly(s));
+    const next =
+      left[0] ??
+      (timed.length
+        ? nextStretch(timed)
+        : (planned[0] ?? {start: '09:00', end: '17:00'}));
+    if (next) logWork(date, next.start, next.end);
   };
   return (
     <li
@@ -466,7 +477,7 @@ function WorkDay({
           ),
         )}
         <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
-          {!spans.length && planned.length > 0 && !future && (
+          {left.length > 0 && !future && (
             <button className="btn h-7" onClick={() => logAsPlanned(date)}>
               Log as planned
             </button>
@@ -485,7 +496,7 @@ function WorkDay({
               setFresh(
                 logHours(
                   date,
-                  spans.length ? LOG_HOURS_MORE : plan || LOG_HOURS_DEFAULT,
+                  plan || (spans.length ? LOG_HOURS_MORE : LOG_HOURS_DEFAULT),
                 ),
               )
             }
@@ -536,6 +547,7 @@ function SpanRow({span, day}: {span: WorkSpan; day: string}) {
       <TimeSelect
         value={span.end}
         after={span.start}
+        overnight
         onChange={end => updateWorkSpan(span.id, {end})}
         variant="ghost"
         className="w-fit"

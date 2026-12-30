@@ -34,7 +34,7 @@ import {
   type ReactNode,
 } from 'react';
 import {eventTitle} from '../event_title';
-import {fmtDuration} from '../format';
+import {fmtDuration, fmtWorkSpan} from '../format';
 import {
   useCapacities,
   useDaySessions,
@@ -70,6 +70,7 @@ import {
 } from '../model/selectors';
 import {
   endLabel,
+  endMinutes,
   fromMinutes,
   layoutSpans,
   showEnd,
@@ -1075,9 +1076,9 @@ const Column = memo(function Column({
  */
 function WorkedBlock({span, hourHeight}: {span: WorkSpan; hourHeight: number}) {
   const start = toMinutes(span.start);
-  const end = toMinutes(span.end);
+  const end = endMinutes(span.end);
   const height = ((end - start) / 60) * hourHeight;
-  const label = `Worked ${span.start} – ${span.end}`;
+  const label = `Worked ${fmtWorkSpan(span)}`;
   return (
     <div
       className="pointer-events-none absolute right-0 left-0 border-l-2 border-accent bg-accent/10"

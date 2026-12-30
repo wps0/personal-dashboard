@@ -32,13 +32,19 @@ import {
   type Scope,
 } from './model/recurrence';
 import {importGroup, statusLabel} from './model/selectors';
-import {plannedWork, targetKey, weekHours, weekTarget} from './model/work';
+import {
+  isHoursOnly,
+  plannedLeft,
+  targetKey,
+  weekHours,
+  weekTarget,
+} from './model/work';
 import {useStore} from './store';
 import {eventTitle} from './event_title';
 import {assignTime} from './timer';
 import {withUndo} from './toast';
 import {meetingHours, taskFromMeeting, type Proposal} from './usos/usos';
-import {timesFrom} from './model/pieces';
+import {splitAtMidnight, timesFrom} from './model/pieces';
 import {endMinutes, showEnd, toMinutes} from './model/time';
 
 /**
@@ -342,10 +348,14 @@ export function addReserved(
 }
 
 /** Logs a stretch of work on `date`. */
+/** Logs a stretch of work; one past midnight as a part on each day. */
 export function logWork(date: ISODate, start: string, end: string) {
   withUndo(
     `Logged ${start} – ${showEnd(end)}`,
-    () => void s().addWorkSpan(date, start, end),
+    () => {
+      for (const t of splitAtMidnight({date, start, end}))
+        s().addWorkSpan(t.date, t.start, t.end);
+    },
     {quiet: true},
   );
 }
@@ -368,8 +378,8 @@ export function logHours(date: ISODate, hours: number): string {
  * in one step. Returns how many stretches were logged.
  */
 export function logAsPlanned(date: ISODate): number {
-  const {events, settings} = s().data;
-  const planned = plannedWork(events, date, settings.workLabel);
+  const {events, settings, workLog} = s().data;
+  const planned = plannedLeft(workLog, events, date, settings.workLabel);
   if (planned.length)
     withUndo('Logged as planned', () => {
       for (const p of planned) s().addWorkSpan(date, p.start, p.end);
@@ -377,13 +387,33 @@ export function logAsPlanned(date: ISODate): number {
   return planned.length;
 }
 
+/** Changes a log entry; what's past midnight then goes to the next day. */
 export function updateWorkSpan(
   id: string,
   patch: Partial<Pick<WorkSpan, 'start' | 'end' | 'note' | 'hours'>>,
 ) {
-  withUndo('Work log changed', () => s().updateWorkSpan(id, patch), {
-    quiet: true,
-  });
+  withUndo(
+    'Work log changed',
+    () => {
+      s().updateWorkSpan(id, patch);
+      const span = s().data.workLog.find(w => w.id === id);
+      if (!span || isHoursOnly(span)) return;
+      const [evening, morning] = splitAtMidnight(span);
+      if (!morning) return;
+      s().updateWorkSpan(id, {end: evening.end});
+      const {date, start, end} = morning;
+      // The next day may already have the rest of this stretch.
+      const rest = s().data.workLog.find(
+        w => w.date === date && w.start === start,
+      );
+      if (rest) s().updateWorkSpan(rest.id, {end});
+      else {
+        const added = s().addWorkSpan(date, start, end);
+        if (span.note) s().updateWorkSpan(added, {note: span.note});
+      }
+    },
+    {quiet: true},
+  );
 }
 
 export function deleteWorkSpan(span: WorkSpan) {

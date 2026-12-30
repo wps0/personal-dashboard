@@ -728,6 +728,8 @@ The plan is reserved time named as work: reserved events with that label
 (Work by default; Settings → Work log). The work log records what was actually worked, synced like everything else, in
 two ways that can be mixed on a day: a **time slot** (start – end), or **hours alone** ("8h", no time of day). Hours alone
 count in the day's, week's and month's totals like a time slot of that length, but they aren't drawn on the calendar.
+Work counts on the day it's done. Past midnight, planned or logged, it's cut in two: 22:00 – 02:00 is 2h on each day (and
+so in each week or month, when the night is between two).
 
 - **The Work page**, a tab of its own (key 5), is one scrolling list of
   weeks, starting on the day set in Settings → Calendar (like the calendar;
@@ -744,13 +746,16 @@ count in the day's, week's and month's totals like a time slot of that length, b
   day's total. A day with nothing logged, today or before, offers **Log as
   planned** (its planned work, in one step; not on later days, which haven't
   happened). A day with nothing logged shows its planned hours instead of a
-  total, after a hatched swatch. **+ time slot** adds one after the last
-  one, or the planned work, or 09:00–17:00. **+ hours** adds hours alone:
+  total, after a hatched swatch. A time slot can end after midnight: the
+  rest becomes a slot of the next day. **+ time slot** adds one after the last
+  one (before the first, if the last ends at midnight), or the planned work, or 09:00–17:00. **+ hours** adds hours alone:
   the day's planned hours, or 8h, or 1h beside other entries, with the
   field focused to type over it.
 - **Planned hours** are the planned work of the days with nothing logged
   yet: once a day has anything logged (a time slot or hours alone), its log
-  replaces its plan. They're hatched in the accent colour, where logged
+  replaces its plan. The end of the night before's work replaces only the
+  plan for that night, so the rest of the day can still be logged as
+  planned. They're hatched in the accent colour, where logged
   hours are solid.
 - **Lengths:** a time slot's, and hours logged alone, are written in hours
   and minutes ("8h 53m"), since they can be any number of minutes; totals (a

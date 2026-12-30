@@ -452,6 +452,39 @@ describe('the work log', () => {
     expect(log()).toEqual([]);
   });
 
+  it('logs planned work past midnight on the day each part is done', () => {
+    addReserved({
+      date: '2026-10-12',
+      start: '22:00',
+      end: '02:00',
+      title: 'Work',
+    });
+    expect(logAsPlanned('2026-10-12')).toBe(1);
+    expect(log()).toEqual(['2026-10-12 22:00–23:59']);
+    expect(logAsPlanned('2026-10-13')).toBe(1);
+    expect(log().at(-1)).toBe('2026-10-13 00:00–02:00');
+    expect(logAsPlanned('2026-10-13')).toBe(0);
+  });
+
+  it('cuts a stretch past midnight in two, in one undo step', () => {
+    logWork('2026-10-12', '22:00', '02:00');
+    const both = ['2026-10-12 22:00–23:59', '2026-10-13 00:00–02:00'];
+    expect(log()).toEqual(both);
+    undoLast();
+    expect(log()).toEqual([]);
+    // Changed to end past midnight; then again, to a later end.
+    logWork('2026-10-12', '21:00', '23:00');
+    const [s] = useStore.getState().data.workLog;
+    updateWorkSpan(s.id, {start: '22:00', end: '02:00', note: 'Release'});
+    expect(log()).toEqual(both);
+    expect(useStore.getState().data.workLog[1].note).toBe('Release');
+    updateWorkSpan(s.id, {end: '03:30'});
+    expect(log()).toEqual([both[0], '2026-10-13 00:00–03:30']);
+    undoLast();
+    undoLast();
+    expect(log()).toEqual(['2026-10-12 21:00–23:00']);
+  });
+
   it('logs, changes and removes stretches, with undo', () => {
     logWork('2026-10-12', '08:30', '12:00');
     const [s] = useStore.getState().data.workLog;
