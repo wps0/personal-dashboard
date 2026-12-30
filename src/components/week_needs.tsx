@@ -10,16 +10,19 @@ import type {ISODate, Item} from '../model/types';
 import {
   weekLoad,
   type ProjectWeek,
+  type WeekLoad,
   type WeekNeeds,
   type WeekTask,
 } from '../model/week_needs';
 import {useStore} from '../store';
 import {useUi} from '../ui';
+import {unreachable} from '../unreachable';
 
 /** The week's hours against what there is: in words, and as a bar. */
 export function WeekMeter({start}: {start: ISODate}) {
   const today = useToday();
   const allocations = useStore(s => s.data.allocations);
+  const settings = useStore(s => s.data.settings);
   const ahead = useMemo(
     () =>
       Array.from({length: 7}, (_, i) => addDays(start, i)).filter(
@@ -29,7 +32,12 @@ export function WeekMeter({start}: {start: ISODate}) {
   );
   const capacities = useCapacities(ahead);
   const free = [...capacities.values()].reduce((sum, c) => sum + c.total, 0);
-  const {hours, picked, room, by} = weekLoad(allocations, today, start, free);
+  const {hours, picked, room, by, note} = weekLoad(
+    {allocations, settings},
+    today,
+    start,
+    free,
+  );
   const over = room !== undefined ? hours - room : 0;
   const full = Math.max(hours, room ?? 0) || 1;
   const within = Math.min(hours, room ?? 0);
@@ -37,14 +45,14 @@ export function WeekMeter({start}: {start: ISODate}) {
   const width = (h: number) => ({width: `${(h / full) * 100}%`});
   return (
     <div
-      className="flex min-w-0 items-center gap-2.5 text-[12px] whitespace-nowrap text-dim tabular-nums"
+      className="flex max-w-full min-w-0 items-center gap-2.5 text-[12px] whitespace-nowrap text-dim tabular-nums"
       title={
         ahead.length
-          ? `The calendar leaves ${fmtDuration(free)} free${ahead.length < 7 ? ' from today on' : ''}. What you usually do is the average of your last weeks.`
+          ? `${note ? `${note}. ` : ''}The calendar leaves ${fmtDuration(free)} free${ahead.length < 7 ? ' from today on' : ''}. ${by === 'own' ? 'Your own hours are set on the Plan page.' : 'What you usually do is the average of your last weeks.'}`
           : undefined
       }
     >
-      <span>
+      <span className="truncate">
         <span className="text-[15px] font-semibold text-strong">
           {fmtDuration(hours)}
         </span>
@@ -52,12 +60,12 @@ export function WeekMeter({start}: {start: ISODate}) {
           ' this week'
         ) : over >= 0.25 ? (
           <span className="text-warn">
-            , {fmtDuration(over)} more than{' '}
-            {by === 'usual' ? 'you usually do' : 'you have free'}
+            , {fmtDuration(over)} more than {roomName(by, room).over}
           </span>
         ) : (
-          ` of the ${fmtDuration(room)} you ${by === 'usual' ? 'usually do' : 'have free'}`
+          ` of ${roomName(by, room).within}`
         )}
+        {note && ` (${note})`}
       </span>
       {room !== undefined && (
         <span
@@ -72,6 +80,24 @@ export function WeekMeter({start}: {start: ISODate}) {
       )}
     </div>
   );
+}
+
+/** The hours there are, after "2h of" and after "2h more than". */
+function roomName(
+  by: WeekLoad['by'],
+  room: number,
+): {within: string; over: string} {
+  const hours = fmtDuration(room);
+  switch (by) {
+    case 'own':
+      return {within: `your ${hours}`, over: `your ${hours}`};
+    case 'usual':
+      return {within: `the ${hours} you usually do`, over: 'you usually do'};
+    case 'free':
+      return {within: `the ${hours} you have free`, over: 'you have free'};
+    default:
+      return unreachable(by);
+  }
 }
 
 /**

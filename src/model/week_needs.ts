@@ -17,6 +17,7 @@ import {
   plannedHours,
 } from './selectors';
 import type {Allocation, AppData, ISODate, Item, Project} from './types';
+import {weekCapacity} from './week_capacity';
 
 type PlanData = Pick<AppData, 'items' | 'allocations' | 'projects'>;
 
@@ -181,17 +182,19 @@ export interface WeekLoad {
   picked: number;
   /** The hours there are for it; unset for a past week with no usual hours. */
   room?: number;
-  /** Whether that's what you usually do, or the calendar's free time. */
-  by: 'usual' | 'free';
+  /** Whether that's your own number, what you usually do, or the free time. */
+  by: 'own' | 'usual' | 'free';
+  /** Why the week differs from others. */
+  note?: string;
 }
 
 /**
- * The week's hours against the ones you usually spend in a week, or, when
- * that's less, the ones the calendar leaves: `free` is the capacity of its
- * days from today on.
+ * The week's hours against your own number for it. Without one, against the
+ * hours you usually spend in a week, or, when that's less, the ones the
+ * calendar leaves: `free` is the capacity of its days from today on.
  */
 export function weekLoad(
-  allocations: readonly Allocation[],
+  {allocations, settings}: Pick<AppData, 'allocations' | 'settings'>,
   today: ISODate,
   week: ISODate,
   free: number,
@@ -199,11 +202,12 @@ export function weekLoad(
   const sessions = sessionsIn(allocations, week, today);
   const hours = hoursOf(sessions);
   const picked = plannedHours(sessions.filter(isPick));
-  const usual = usualHours(allocations, today);
-  if (addDays(week, 6) < today)
-    return {hours, picked, room: usual, by: 'usual'};
+  const capacity = weekCapacity(settings, week, usualHours(allocations, today));
+  const {hours: room, note} = capacity;
+  if (capacity.own) return {hours, picked, room, by: 'own', note};
+  if (addDays(week, 6) < today) return {hours, picked, room, by: 'usual', note};
   const possible = actualHours(sessions) + free;
-  return usual !== undefined && usual <= possible
-    ? {hours, picked, room: usual, by: 'usual'}
-    : {hours, picked, room: possible, by: 'free'};
+  return room !== undefined && room <= possible
+    ? {hours, picked, room, by: 'usual', note}
+    : {hours, picked, room: possible, by: 'free', note};
 }
