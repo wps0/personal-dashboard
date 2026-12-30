@@ -2,8 +2,9 @@
 
 One place for all ongoing life and professional projects: status, progress,
 deadlines, and a weekly bullet-journal plan with hours per day, next to a
-**read-only** view of Google Calendar. Primary user: a working SWE-SRE who
-also studies CS and accumulates a backlog of lectures and projects.
+**read-only** view of Google Calendar (maybe two-way later, 4.1). Primary
+user: a working SWE-SRE who also studies CS and accumulates a backlog of
+lectures and projects.
 
 Status (2026-12-27): in daily use. What's built and what's next is in the
 roadmap (5). See README.md for running and deploying it.
@@ -872,8 +873,8 @@ another device.
 
 ### 4.1 Google Calendar (personal account only)
 
-**Read-only (v1.4), and it stays that way:** the app never asks for access to
-change your calendars. A two-way sync was planned at first, and dropped.
+**Today: read-only (v1.4).** The app never asks for access to change your
+calendars.
 - **Scopes:** only `calendar.events.readonly` and
   `calendar.calendarlist.readonly` (least privilege). Sign-in fails with an
   explanation if either is unticked on the consent screen. Sign-out revokes
@@ -912,11 +913,15 @@ change your calendars. A two-way sync was planned at first, and dropped.
     they are, not moved by the time zone. Undated tasks aren't shown.
   - Fetched per visible range like events (5 minutes fresh, Refresh
     reloads them); the Cloud project needs the Google Tasks API enabled.
-- **Work (corp) calendar** is out of scope because the corp account blocks
-  third-party OAuth apps.
 
-**Maybe later: assignment deadlines in a calendar of their own.** The one
-thing the app may write, and only to a calendar it made itself. Every task
+**Maybe later: two-way.** Not decided; it needs write access, which the app
+doesn't ask for today.
+- Create and edit events (the local events become Google events).
+- **Time blocks.** Optionally mirror allocations as events in a dedicated
+  "Study/Projects" calendar.
+
+**Maybe later: assignment deadlines in a calendar of their own.** A smaller
+step on its own: the app writes only to a calendar it made itself. Every task
 of kind Assignment with a due date would be an all-day event on its due date
 there. Off until turned on in Settings → Google Calendar.
 - **Kept in step:** a new due date moves the event, and a new title
@@ -1054,8 +1059,9 @@ Google Drive sync.
     Markdown renderer load separately.
   - Phone layout fixes (see Devices in 1).
 - **v1.6 — USOS timetable import.** ✅ See 4.2.
-- **v2 — Google.** ✅ Drive sync (4.3) and Google Tasks (4.1). The calendar
-  stays read-only (4.1).
+- **v2 — Google.** ✅ Drive sync (4.3) and Google Tasks (4.1). Maybe later:
+  the calendar two-way, and assignment deadlines in a calendar of their own
+  (4.1).
 - **Since v2** ✅
   - Planning: suggested sessions, spread backward from the due date (3.5);
     the long-term plan (3.11); tasks picked for a week before they have a
@@ -1089,9 +1095,8 @@ Google Drive sync.
   Enforce HTTPS), and authorise only that origin in the OAuth client. Until
   then it must stay the account's only Pages site (see 6). Moving changes the
   origin, so each device starts empty there: sync from Drive, or export first.
-- **Later.** Timers,
-  more card metrics (at-risk indicator, hours this week, backlog count),
-  search, multi-day events as one bar in the Month view too.
+- **Later.** More card metrics (at-risk indicator, hours this week, backlog
+  count), search, multi-day events as one bar in the Month view too.
 - **Long-term.**
   - Moodle integration: deadlines from Moodle's calendar export, read like
     the USOS timetable (through Google Calendar), as assignment tasks after
@@ -1149,7 +1154,7 @@ Press `?` in the app (or the keyboard icon in the header) for the list.
   or a reset isn't. While you type, Ctrl+Z is the field's own undo; once
   you've left it, it takes back what was typed there in one go (up to a pause
   of 30 s, `UNDO_TYPING_PAUSE_MS`). Typing doesn't bring up the undo bar.
-- **Later:** redo (Ctrl+Shift+Z), `/` search, and keyboard dragging (dnd-kit's
+- **Later:** `/` search and keyboard dragging (dnd-kit's
   keyboard sensor).
 
 ### 5.2 Curriculum import ✅
