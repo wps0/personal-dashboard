@@ -15,7 +15,7 @@ let revoked = 0;
 let includeGranted: boolean | undefined;
 let grant: (scope: string) => string = s => s;
 /** Set to make the next sign-in fail this way instead of granting. */
-let fail: 'popup_closed' | 'access_denied' | undefined;
+let fail: 'popup_closed' | 'access_denied' | 'reload' | undefined;
 vi.stubGlobal('window', {
   google: {
     accounts: {
@@ -31,6 +31,8 @@ vi.stubGlobal('window', {
             includeGranted = cfg.include_granted_scopes;
             if (fail === 'popup_closed')
               return cfg.error_callback?.({type: fail});
+            // The page is gone before Google answers.
+            if (fail === 'reload') return;
             if (fail) return cfg.callback({error: fail});
             cfg.callback({
               access_token: 'tok',
@@ -158,6 +160,22 @@ describe('Drive access in the Google sign-in', () => {
     expect(s.calendar).toBe(true);
     expect(s.driveSync).toBe(false);
     expect(s.token?.value).toBe('tok');
+    expect(s.error).toMatch(/window closed/);
+  });
+
+  it('says that a reload lost the sign-in, once', async () => {
+    fail = 'reload';
+    store.clear();
+    await useGoogle.getState().signIn();
+    fail = undefined;
+    const reload = async () => {
+      vi.resetModules();
+      return (await import('./auth')).useGoogle.getState();
+    };
+    const s = await reload();
+    expect(s.status).toBe('signed-out');
+    expect(s.error).toMatch(/reloaded/);
+    expect((await reload()).error).toBeUndefined();
   });
 
   it('keeps the session, with the error, when access is denied', async () => {

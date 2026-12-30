@@ -30,6 +30,21 @@ export const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks.readonly';
 
 const PREFS_KEY = GOOGLE_PREFS_KEY;
 const TOKEN_KEY = 'personal-dashboard/google-token';
+/** Set in this tab while Google's window is open. */
+const SIGNING_IN_KEY = 'personal-dashboard/google-signing-in';
+
+/** Why a sign-in brought no token, where Google's own message says little. */
+const FAILED: Record<string, string> = {
+  popup_closed:
+    'Google’s window closed before the sign-in finished. Please try again.',
+  popup_failed_to_open:
+    'The browser blocked Google’s window. Try again, and allow pop-ups for this site if it asks.',
+};
+const RELOADED =
+  'The app reloaded while Google’s window was open, so the sign-in was lost. Please try again.';
+/** Part of the error after a sign-in without Drive's permission. */
+export const NO_DRIVE = 'Drive access wasn’t allowed, so Drive sync stays off.';
+
 type Status = 'signed-out' | 'signing-in' | 'signed-in' | 'expired' | 'error';
 
 interface Prefs {
@@ -156,7 +171,29 @@ function savePrefs(p: Prefs) {
   }
 }
 
+/** Notes that Google's window is open, or that it answered. */
+function setSigningIn(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(SIGNING_IN_KEY, '1');
+    else sessionStorage.removeItem(SIGNING_IN_KEY);
+  } catch {
+    // Only the explanation after a reload is lost.
+  }
+}
+
+/** Whether the page was reloaded with Google's window open; asked once. */
+function wasSigningIn(): boolean {
+  try {
+    const was = sessionStorage.getItem(SIGNING_IN_KEY) !== null;
+    setSigningIn(false);
+    return was;
+  } catch {
+    return false;
+  }
+}
+
 const initialToken = loadToken();
+const reloaded = wasSigningIn();
 
 export const useGoogle = create<GoogleState>()((set, get) => {
   const prefs = (patch: Partial<Prefs>) => {
@@ -187,6 +224,7 @@ export const useGoogle = create<GoogleState>()((set, get) => {
     ...loadPrefs(),
     status: initialToken ? 'signed-in' : 'signed-out',
     token: initialToken,
+    error: reloaded && !initialToken ? RELOADED : undefined,
     calendars: [],
 
     setClientId: clientId =>
@@ -257,6 +295,7 @@ export const useGoogle = create<GoogleState>()((set, get) => {
           // scopes granted before, e.g. Drive access after sync was turned off.
           include_granted_scopes: false,
           callback: r => {
+            setSigningIn(false);
             if (r.error || !r.access_token) {
               keepSession(r.error_description ?? r.error ?? 'Sign-in failed');
               return;
@@ -274,8 +313,7 @@ export const useGoogle = create<GoogleState>()((set, get) => {
             const error = [
               noCalendar &&
                 'Both calendar permissions are needed (events and the calendar list), so the calendar stays off. Connect it again and keep both ticked.',
-              noDrive &&
-                'Drive access wasn’t allowed, so Drive sync stays off.',
+              noDrive && NO_DRIVE,
               noTasks &&
                 'Access to Google Tasks wasn’t allowed, so they stay hidden.',
             ]
@@ -308,11 +346,12 @@ export const useGoogle = create<GoogleState>()((set, get) => {
             }
             set({token, status: 'signed-in', error: error || undefined});
           },
-          error_callback: e =>
-            keepSession(
-              e.type === 'popup_closed' ? undefined : (e.message ?? e.type),
-            ),
+          error_callback: e => {
+            setSigningIn(false);
+            keepSession(FAILED[e.type] ?? e.message ?? e.type);
+          },
         });
+        setSigningIn(true);
         client.requestAccessToken({prompt: consented ? '' : 'consent'});
       } catch (e) {
         keepSession(String((e as Error).message ?? e));
