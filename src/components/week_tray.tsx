@@ -33,7 +33,7 @@ export const WeekTray = memo(function WeekTray({
   return (
     <section
       aria-label="No day yet"
-      className="flex shrink-0 flex-col border-t border-line p-1 @xl:w-60 @xl:border-t-0 @xl:border-l"
+      className="flex max-h-1/2 shrink-0 flex-col border-t border-line p-1 @xl:max-h-none @xl:w-60 @xl:border-t-0 @xl:border-l"
     >
       <h3 className="label flex items-baseline px-1.5 pt-1 pb-0.5">
         No day yet
@@ -48,7 +48,7 @@ export const WeekTray = memo(function WeekTray({
           Pick tasks for the week with +, then drag them from here onto a day.
         </p>
       ) : (
-        <ul className="scroll-thin max-h-32 min-h-0 space-y-px overflow-y-auto @xl:max-h-none">
+        <ul className="scroll-thin min-h-0 space-y-px overflow-y-auto">
           {picks.map(a => (
             <PickBlock key={a.id} pick={a} lookups={lookups} />
           ))}

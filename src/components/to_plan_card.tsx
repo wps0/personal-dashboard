@@ -16,6 +16,7 @@ import {href} from '../router';
 import {useStore} from '../store';
 import {useUi} from '../ui';
 import {relativeDay} from './phone/parts';
+import {TimeSelect} from './time_select';
 import {Popover, PopoverContent, PopoverTrigger} from './ui/popover';
 
 /** How long, and which day; each day says how much room it has. */
@@ -33,6 +34,7 @@ export function PlanMenu({
 }) {
   const today = useToday();
   const [hours, setHours] = useState(() => defaultAllocationHours(remaining));
+  const [start, setStart] = useState<string>();
   const days = usePlanDays(pick && weekOf(pick.date));
   const free = useFreeHours(days);
   // The task's own default too, when it isn't one of the usual lengths.
@@ -41,7 +43,7 @@ export function PlanMenu({
     : [...PLAN_LENGTHS, hours].sort((a, b) => a - b);
   const plan = (d: ISODate) => {
     const message = `Planned “${item.title}” for ${relativeDay(d, today).replace(/^To/, 'to')}`;
-    if (pick) placePick(pick, d, hours, {message});
+    if (pick) placePick(pick, d, hours, {message, start});
     // The day may not be among the ones Home shows, so say where it went.
     else planSession(item.id, d, hours, message, {quiet: false});
     onDone();
@@ -65,6 +67,16 @@ export function PlanMenu({
           </button>
         ))}
       </div>
+      {pick && (
+        <div className="mb-1 flex items-center justify-between px-2 text-[12px] text-dim">
+          Starts at
+          <TimeSelect
+            value={start ?? 'any time'}
+            onChange={setStart}
+            ariaLabel="Start time"
+          />
+        </div>
+      )}
       <ul>
         {days.map((d, i) => {
           const room = free.get(d) ?? 0;

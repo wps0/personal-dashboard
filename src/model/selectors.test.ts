@@ -9,6 +9,7 @@ import {
   findTasks,
   groupIdOf,
   hoursBreakdown,
+  hoursOnDay,
   missedAllocations,
   projectStats,
 } from './selectors';
@@ -153,6 +154,15 @@ describe('projectStats', () => {
     );
     expect(s.percent).toBe(100);
     expect(s.next).toEqual({title: 'b', date: '2026-10-12'});
+  });
+});
+
+describe('hoursOnDay', () => {
+  it('is up to the usual length of a pick, all of any other session', () => {
+    const a = alloc('1', 'x', '2026-10-11', 5);
+    expect(hoursOnDay(a)).toBe(5);
+    expect(hoursOnDay({...a, forWeek: true})).toBe(2);
+    expect(hoursOnDay({...a, forWeek: true, plannedHours: 0.5})).toBe(0.5);
   });
 });
 

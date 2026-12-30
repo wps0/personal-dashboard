@@ -8,12 +8,13 @@ import {
   removeSession,
   updateSession,
 } from '../../actions';
-import {DAY_PLAN_ROWS, PLAN_LENGTHS} from '../../config';
+import {DAY_PLAN_ROWS, PLAN_LENGTHS, PLAN_START_HOURS} from '../../config';
 import {fmtDuration} from '../../format';
 import {useFreeHours, usePlanDays, useToday} from '../../hooks';
 import {shortDate} from '../../model/dates';
 import {picksFor, weekOf} from '../../model/picks';
 import {backlogItems, defaultAllocationHours} from '../../model/selectors';
+import {fromMinutes} from '../../model/time';
 import type {Allocation, ISODate, Item} from '../../model/types';
 import {useStore} from '../../store';
 import {dismissLastStep} from '../../toast';
@@ -39,6 +40,40 @@ function Lengths({value, onPick}: {value: number; onPick(h: number): void}) {
           className={`h-11 min-w-14 flex-1 rounded-full border px-2 text-[14px] whitespace-nowrap tabular-nums ${h === value ? 'border-accent bg-accent/20 font-semibold text-accent' : 'border-line text-fg'}`}
         >
           {fmtDuration(h)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const STARTS = Array.from(
+  {length: PLAN_START_HOURS[1] - PLAN_START_HOURS[0] + 1},
+  (_, i) => fromMinutes((PLAN_START_HOURS[0] + i) * 60),
+);
+
+/** When on the day: any time, or on an hour. */
+function Starts({
+  value,
+  onPick,
+}: {
+  value?: string;
+  onPick(start?: string): void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Starts at"
+      className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4"
+    >
+      {[undefined, ...STARTS].map(t => (
+        <button
+          key={t ?? 'any'}
+          role="radio"
+          aria-checked={t === value}
+          onClick={() => onPick(t)}
+          className={`h-11 shrink-0 rounded-full border px-3.5 text-[14px] whitespace-nowrap tabular-nums ${t === value ? 'border-accent bg-accent/20 font-semibold text-accent' : 'border-line text-fg'}`}
+        >
+          {t ?? 'Any time'}
         </button>
       ))}
     </div>
@@ -117,6 +152,7 @@ export function PlanSheet({
   );
   const remaining = pick ? pick.plannedHours : left;
   const [hours, setHours] = useState(() => defaultAllocationHours(remaining));
+  const [start, setStart] = useState<string>();
   // The last change's Undo would lie over the days.
   useEffect(dismissLastStep, []);
   return (
@@ -132,13 +168,14 @@ export function PlanSheet({
       onClose={onClose}
     >
       <Lengths value={hours} onPick={setHours} />
+      {week && <Starts value={start} onPick={setStart} />}
       <Days
         hours={hours}
         from={week}
         onPick={d => {
           const message = `Planned “${item.title}” for ${relativeDay(d, today).replace(/^To/, 'to')}`;
-          if (pick) placePick(pick, d, hours, {message});
-          else planSession(item.id, d, hours, message);
+          if (pick) placePick(pick, d, hours, {message, start});
+          else planSession(item.id, d, hours, message, {start});
           onClose();
         }}
       />
