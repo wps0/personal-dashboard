@@ -1004,7 +1004,10 @@ Google Drive sync.
 - **When.** A few seconds after an edit, when coming back to the tab or back
   online, every two minutes while the tab is visible, and with **Sync now**.
   Without a valid token (sessions last an hour) sync waits; Settings offers
-  **Connect**.
+  **Connect**, and signing in syncs at once, also when an older sync was still
+  running and fails. A request without an answer is given up after 30 seconds
+  (`GOOGLE_TIMEOUT_MS`), so one from before the phone slept doesn't hold up the
+  rest.
 - **How.** Only this device changed → upload. Only Drive changed → take
   Drive's data. Both → a three-way merge against the base: record by record
   and field by field, so edits to different fields of the same task on two

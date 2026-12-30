@@ -171,6 +171,11 @@ export const SYNC_AFTER_EDIT_MS = 3000;
 export const SYNC_POLL_MS = 2 * 60_000;
 /** Coming back to the tab syncs, but not more often than this. */
 export const SYNC_ON_RETURN_MIN_MS = 15_000;
+/**
+ * A request to Google without an answer is given up after this long: one left
+ * open while the phone slept may never get any, and later syncs wait for it.
+ */
+export const GOOGLE_TIMEOUT_MS = 30_000;
 
 // Session timer (model/timer.ts, components/timer_card.tsx)
 

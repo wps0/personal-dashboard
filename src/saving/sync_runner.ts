@@ -71,7 +71,9 @@ export interface SyncDeps<T> {
 
 /**
  * Runs syncs one at a time. A sync requested while one is running runs
- * again right after it, so the latest edits always get uploaded.
+ * again right after it, so the latest edits always get uploaded. Also when
+ * the running one fails: a sign-in may have asked for the next, while this
+ * one was still using the session that ended.
  */
 export class SyncRunner<T, C = never> {
   private running: Promise<void> | null = null;
@@ -120,21 +122,21 @@ export class SyncRunner<T, C = never> {
   private async loop(choice?: FirstSyncChoice) {
     do {
       this.again = false;
-      if (!(await this.once(choice))) return;
+      await this.once(choice);
       choice = undefined;
     } while (this.again);
   }
 
-  /** One sync; false when there's no point trying again right away. */
-  private async once(choice?: FirstSyncChoice): Promise<boolean> {
+  /** One sync; how it went is in the status. */
+  private async once(choice?: FirstSyncChoice): Promise<void> {
     const {deps} = this;
     const {model, store, describeDrive} = this.app;
     const {status} = store.getState();
     // Waiting for the user to choose; automatic syncs would only ask again.
-    if (status.kind === 'choose' && !choice) return false;
+    if (status.kind === 'choose' && !choice) return;
     if (!deps.canSync()) {
       store.setState({status: {kind: 'signed-out'}});
-      return false;
+      return;
     }
     store.setState({status: {kind: 'syncing'}});
     try {
@@ -151,7 +153,7 @@ export class SyncRunner<T, C = never> {
         store.setState({
           status: {kind: 'choose', drive: describeDrive!(res.remote, res.file)},
         });
-        return false;
+        return;
       }
       // Edits made while the sync was running are merged in as this device's.
       const now = deps.getData();
@@ -171,10 +173,8 @@ export class SyncRunner<T, C = never> {
         lastSynced: Date.now(),
         fileId: res.base.fileId,
       });
-      return true;
     } catch (e) {
       store.setState({status: statusOf(e)});
-      return false;
     }
   }
 }

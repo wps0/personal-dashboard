@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {createStore} from 'zustand/vanilla';
+import {GoogleApiError} from '../google/errors';
 import {FakeDrive} from '../sync/fake_drive';
 import type {SyncModel} from './drive_sync';
 import type {SyncBase} from './local_store';
@@ -61,5 +62,25 @@ describe('the shared sync runner', () => {
     await asking.runner.sync();
     expect(asking.store.getState().status).toEqual({kind: 'choose', drive: 2});
     expect(asking.state.data).toEqual(['c']);
+  });
+
+  it('syncs after a sign-in that came while an old sync was failing', async () => {
+    const drive = new FakeDrive();
+    const {runner, store} = device(drive, ['a'], false);
+    await runner.sync();
+    // The session ends while a request is open; signing in asks for a sync.
+    const listFiles = drive.listFiles.bind(drive);
+    let refuse = () => {};
+    drive.listFiles = () =>
+      new Promise((_, reject) => {
+        refuse = () => reject(new GoogleApiError('expired', 'expired'));
+      });
+    const old = runner.sync();
+    await Promise.resolve();
+    drive.listFiles = listFiles;
+    void runner.sync();
+    refuse();
+    await old;
+    expect(store.getState().status).toEqual({kind: 'idle'});
   });
 });

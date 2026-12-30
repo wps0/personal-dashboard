@@ -3,6 +3,7 @@
  * with its own token: retries, and errors as GoogleApiError.
  */
 
+import {GOOGLE_TIMEOUT_MS} from '../config';
 import {classify, GoogleApiError, isRetryable, type Service} from './errors';
 
 /** Retry policy for rate limits and server errors (exponential backoff with jitter). Tests shorten it. */
@@ -61,6 +62,7 @@ async function fetchOnce(
     res = await fetch(url, {
       ...init,
       headers: {...init.headers, Authorization: `Bearer ${token.value}`},
+      signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
     });
   } catch {
     throw new GoogleApiError('offline', 'Can’t reach Google. Are you offline?');
