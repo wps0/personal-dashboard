@@ -21,9 +21,13 @@ export function scrollSpeed(
  * Scrolls the hours for as long as a drag lasts: until the returned function
  * is called. `pointer` gives its height in the window, or null while it's not
  * over the hours. What's picked up near an edge scrolls them only once it's
- * moved closer to it, not on its way from there.
+ * moved closer to it, not on its way from there. `each` runs after every
+ * frame, with its length in ms.
  */
-export function scrollWhileDragging(pointer: () => number | null): () => void {
+export function scrollWhileDragging(
+  pointer: () => number | null,
+  each?: (ms: number) => void,
+): () => void {
   const hours = document.querySelector('[data-hours]');
   if (!hours) return () => {};
   let last = performance.now();
@@ -40,11 +44,13 @@ export function scrollWhileDragging(pointer: () => number | null): () => void {
       away ||= speed === 0;
       if (!away && speed * (y - first) <= 0) speed = 0;
     }
-    rest = speed ? rest + (speed * (now - last)) / 1000 : 0;
+    const ms = now - last;
+    last = now;
+    rest = speed ? rest + (speed * ms) / 1000 : 0;
     const px = Math.trunc(rest);
     rest -= px;
-    last = now;
     if (px) hours.scrollTop += px;
+    each?.(ms);
     if (hours.isConnected) frame = requestAnimationFrame(step);
   };
   let frame = requestAnimationFrame(step);

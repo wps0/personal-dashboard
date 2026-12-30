@@ -5,6 +5,7 @@
  * the one event.
  */
 
+import {DRAG_OVERNIGHT_MAX_H} from '../config';
 import {addDays, daysBetween} from './dates';
 import {eventsByDay} from './recurrence';
 import {
@@ -12,6 +13,7 @@ import {
   endsNextDay,
   fromMinutes,
   MIDNIGHT_END,
+  slotRange,
   toMinutes,
 } from './time';
 import type {CalendarEvent, ISODate} from './types';
@@ -133,62 +135,56 @@ export function movedPiece(
 }
 
 /**
- * How far each edge of a piece can be dragged, in minutes of its day. On an
- * event past midnight, the edges at midnight move too: the evening's bottom
- * up (it ends that evening then), the morning's top down (it starts that
- * morning). Its outer edges keep it under a day long.
+ * The event of `piece` with that piece's edge dragged to minute `at` of
+ * `date`, at least 15 minutes and under a day long. In a column the edge
+ * can't reach, the pointer has strayed: the time counts on the piece's own day.
  */
-export function edgeLimits(piece: EventPiece): {
-  start: [number, number];
-  end: [number, number];
-} {
-  const start = toMinutes(piece.event.start);
-  const end = endMinutes(piece.event.end);
-  if (!piece.wraps) return {start: [0, end - 15], end: [start + 15, DAY_MIN]};
-  if (!piece.tail)
-    return {
-      start: [end + 15, Math.min(DAY_MIN, DAY_MIN - 15 + end)],
-      end: [start + 15, DAY_MIN],
-    };
-  return {start: [0, end - 15], end: [0, start - 15]};
+export function resizedTimes(
+  piece: EventPiece,
+  edge: 'start' | 'end',
+  date: ISODate,
+  at: number,
+): EventTimes {
+  const {event} = piece;
+  // All in minutes from the beginning of the event's day.
+  const start = toMinutes(event.start);
+  const end = start + eventLength(event);
+  const minuteOn = (day: ISODate) =>
+    daysBetween(event.date, day) * DAY_MIN + at;
+  const reach = (from: number, to: number) => {
+    const there = minuteOn(date);
+    return there >= from && there <= to ? there : minuteOn(piece.date);
+  };
+  // A whole day only fits from midnight to midnight.
+  const longest = DAY_MIN - 15;
+  if (edge === 'end') {
+    const latest = start ? start + longest : DAY_MIN;
+    const to = Math.max(start + 15, Math.min(latest, reach(0, latest)));
+    return timesFrom(event.date, start, to - start);
+  }
+  const earliest = end === DAY_MIN ? 0 : end - longest;
+  const endOfDay = Math.ceil(end / DAY_MIN) * DAY_MIN;
+  const from = Math.max(
+    earliest,
+    Math.min(end - 15, reach(earliest, endOfDay)),
+  );
+  return timesFrom(event.date, from, end - from);
 }
 
 /**
- * The event of `piece` with the piece's `edge` dragged to minute `to` of the
- * piece's day (within edgeLimits). Dragged off midnight, the edge between an
- * event's two pieces ends it, or starts it, on that piece's day; the
- * evening's top dragged down to midnight starts it the next day.
+ * The event made by dragging over the hours, from minute `a` of `date` to
+ * minute `b` of `to`: whole quarter hours. Into the next day or the day before,
+ * it's an event past midnight; further than DRAG_OVERNIGHT_MAX_H, the pointer has
+ * strayed, and `b` is a time on `date`.
  */
-export function resizedPiece(
-  piece: EventPiece,
-  edge: 'start' | 'end',
-  to: number,
+export function selectedTimes(
+  date: ISODate,
+  a: number,
+  to: ISODate,
+  b: number,
 ): EventTimes {
-  const [lo, hi] = edgeLimits(piece)[edge];
-  const at = Math.max(lo, Math.min(hi, to));
-  const {date, start, end} = piece.event;
-  const next = addDays(date, 1);
-  const time = (m: number) => (m === DAY_MIN ? MIDNIGHT_END : fromMinutes(m));
-  if (!piece.wraps)
-    return edge === 'start'
-      ? {date, start: fromMinutes(at), end}
-      : {date, start, end: time(at)};
-  if (!piece.tail) {
-    if (edge === 'end')
-      // Up from midnight: it ends that evening.
-      return at === DAY_MIN ? {date, start, end} : {date, start, end: time(at)};
-    // Down to midnight: it starts the next day, at 00:00.
-    return at === DAY_MIN
-      ? {date: next, start: '00:00', end}
-      : {date, start: fromMinutes(at), end};
-  }
-  if (edge === 'start')
-    // Down from midnight: it starts that morning.
-    return at === 0
-      ? {date, start, end}
-      : {date: next, start: fromMinutes(at), end};
-  // Up to midnight: it ends the evening before, at 00:00.
-  return at === 0
-    ? {date, start, end: MIDNIGHT_END}
-    : {date, start, end: fromMinutes(at)};
+  const at = daysBetween(date, to) * DAY_MIN + b;
+  const strayed = to !== date && Math.abs(at - a) > DRAG_OVERNIGHT_MAX_H * 60;
+  const [lo, hi] = slotRange(a, strayed ? b : at);
+  return timesFrom(date, lo, hi - lo);
 }

@@ -2,11 +2,11 @@ import {create} from '@bufbuild/protobuf';
 import {describe, expect, it} from 'vitest';
 import * as pb from '../gen/dashboard/data_pb';
 import {
-  edgeLimits,
   movedPiece,
   piecesByDay,
   piecesOf,
-  resizedPiece,
+  resizedTimes,
+  selectedTimes,
   timesFrom,
   type EventPiece,
 } from './pieces';
@@ -187,35 +187,35 @@ describe('moving and resizing an event', () => {
 
   it('resizes across midnight from either piece', () => {
     // The evening's top down to midnight: sleep starts at 00:00 the next day.
-    expect(resizedPiece(evening, 'start', 24 * 60)).toEqual({
+    expect(resizedTimes(evening, 'start', '2026-10-05', 24 * 60)).toEqual({
       date: '2026-10-06',
       start: '00:00',
       end: '07:00',
     });
-    expect(resizedPiece(evening, 'start', 22 * 60 + 30)).toEqual({
+    expect(resizedTimes(evening, 'start', '2026-10-05', 22 * 60 + 30)).toEqual({
       date: '2026-10-05',
       start: '22:30',
       end: '07:00',
     });
     // The evening's bottom up: it ends that evening.
-    expect(resizedPiece(evening, 'end', 23 * 60 + 45)).toEqual({
+    expect(resizedTimes(evening, 'end', '2026-10-05', 23 * 60 + 45)).toEqual({
       date: '2026-10-05',
       start: '23:00',
       end: '23:45',
     });
     // The morning's top down: it starts that morning.
-    expect(resizedPiece(morning, 'start', 60)).toEqual({
+    expect(resizedTimes(morning, 'start', '2026-10-06', 60)).toEqual({
       date: '2026-10-06',
       start: '01:00',
       end: '07:00',
     });
     // The morning's bottom up to midnight: it ends at midnight.
-    expect(resizedPiece(morning, 'end', 0)).toEqual({
+    expect(resizedTimes(morning, 'end', '2026-10-06', 0)).toEqual({
       date: '2026-10-05',
       start: '23:00',
       end: '23:59',
     });
-    expect(resizedPiece(morning, 'end', 8 * 60)).toEqual({
+    expect(resizedTimes(morning, 'end', '2026-10-06', 8 * 60)).toEqual({
       date: '2026-10-05',
       start: '23:00',
       end: '08:00',
@@ -223,22 +223,89 @@ describe('moving and resizing an event', () => {
   });
 
   it('keeps an event under a day long', () => {
-    expect(edgeLimits(evening).start).toEqual([7 * 60 + 15, 24 * 60]);
-    expect(edgeLimits(morning).end).toEqual([0, 22 * 60 + 45]);
-    expect(resizedPiece(morning, 'end', 23 * 60)).toEqual({
+    expect(resizedTimes(evening, 'start', '2026-10-05', 60)).toEqual({
+      date: '2026-10-05',
+      start: '07:15',
+      end: '07:00',
+    });
+    expect(resizedTimes(morning, 'end', '2026-10-06', 23 * 60)).toEqual({
       date: '2026-10-05',
       start: '23:00',
       end: '22:45',
     });
     // Within a day, as before.
-    expect(edgeLimits(day)).toEqual({
-      start: [0, 22 * 60 + 45],
-      end: [21 * 60 + 15, 24 * 60],
-    });
-    expect(resizedPiece(day, 'end', 24 * 60)).toEqual({
+    expect(resizedTimes(day, 'end', '2026-10-05', 24 * 60)).toEqual({
       date: '2026-10-05',
       start: '21:00',
       end: '23:59',
+    });
+  });
+
+  it('resizes into the column of the day before or after', () => {
+    const times = (date: string, start: string, end: string) => ({
+      date,
+      start,
+      end,
+    });
+    // 21:00–23:00 down into the next day, and below its own.
+    const party = times('2026-10-05', '21:00', '01:30');
+    expect(resizedTimes(day, 'end', '2026-10-06', 90)).toEqual(party);
+    expect(resizedTimes(day, 'end', '2026-10-05', 25 * 60 + 30)).toEqual(party);
+    // Its top into the day before.
+    expect(resizedTimes(day, 'start', '2026-10-04', 23 * 60 + 30)).toEqual(
+      times('2026-10-04', '23:30', '23:00'),
+    );
+    // The morning's bottom back into the evening, no further than its start.
+    expect(resizedTimes(morning, 'end', '2026-10-05', 23 * 60 + 30)).toEqual(
+      times('2026-10-05', '23:00', '23:30'),
+    );
+    expect(resizedTimes(morning, 'end', '2026-10-05', 20 * 60)).toEqual(
+      times('2026-10-05', '23:00', '23:15'),
+    );
+  });
+
+  it('ignores a column the edge can’t reach', () => {
+    const longer = {date: '2026-10-05', start: '21:00', end: '23:30'};
+    expect(resizedTimes(day, 'end', '2026-10-06', 23 * 60 + 30)).toEqual(
+      longer,
+    );
+    expect(resizedTimes(day, 'end', '2026-10-04', 23 * 60 + 30)).toEqual(
+      longer,
+    );
+    expect(resizedTimes(day, 'start', '2026-10-06', 20 * 60)).toEqual({
+      date: '2026-10-05',
+      start: '20:00',
+      end: '23:00',
+    });
+  });
+});
+
+describe('selectedTimes', () => {
+  const date = '2026-10-05';
+
+  it('takes whole quarter hours of a day, either way', () => {
+    const times = {date, start: '13:00', end: '13:45'};
+    expect(selectedTimes(date, 782, date, 815)).toEqual(times);
+    expect(selectedTimes(date, 815, date, 782)).toEqual(times);
+    expect(selectedTimes(date, 1435, date, 1440)).toEqual({
+      date,
+      start: '23:45',
+      end: '23:59',
+    });
+  });
+
+  it('goes past midnight, below the day or into the column beside it', () => {
+    const party = {date, start: '22:00', end: '02:00'};
+    expect(selectedTimes(date, 1325, date, 26 * 60)).toEqual(party);
+    expect(selectedTimes(date, 1325, '2026-10-06', 115)).toEqual(party);
+    expect(selectedTimes('2026-10-06', 115, date, 1325)).toEqual(party);
+  });
+
+  it('ignores a column that would make it most of a day long', () => {
+    expect(selectedTimes(date, 600, '2026-10-06', 700)).toEqual({
+      date,
+      start: '10:00',
+      end: '11:45',
     });
   });
 });
