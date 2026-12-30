@@ -19,6 +19,7 @@ import {TimeGrid, TimeGridDnd} from '../components/time_grid';
 import {WeekNav} from '../components/week_nav';
 import {NeedList, PickButton, WeekMeter} from '../components/week_needs';
 import {WeekTray} from '../components/week_tray';
+import {WrapUpLine} from '../components/wrap_up';
 import {fmtDuration, URGENCY_CLASS} from '../format';
 import {
   useCapacities,
@@ -640,6 +641,7 @@ const BacklogContents = memo(function BacklogContents({
         <MonthNote month={month} />
       ) : (
         <div className="@container flex min-h-0 flex-1 flex-col">
+          <WrapUpLine shown={start} />
           <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
             <div className="scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto p-1">
               {missed.length > 0 && (

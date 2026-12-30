@@ -181,7 +181,9 @@ function overlayOpen(): boolean {
   const ui = useUi.getState();
   return (
     !!(ui.openItemId || ui.dialog) ||
-    !!document.querySelector('[data-radix-popper-content-wrapper]')
+    !!document.querySelector(
+      '[data-radix-popper-content-wrapper], [aria-modal=true]',
+    )
   );
 }
 
