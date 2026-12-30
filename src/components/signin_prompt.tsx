@@ -9,6 +9,8 @@ import {LogIn, X} from 'lucide-react';
 import {useEffect} from 'react';
 import {create} from 'zustand';
 import {useGoogle} from '../google/auth';
+import {navigate} from '../router';
+import {toast} from '../toast';
 import {Modal} from './modal';
 
 /**
@@ -64,7 +66,16 @@ function signIn() {
 export function SignInPopup() {
   const out = useGoogle(signedOut);
   const signedIn = useGoogle(s => s.status === 'signed-in');
+  const error = useGoogle(s => s.error);
   const stage = useStage(s => s.stage);
+  // Why a sign-in failed, on whatever page it was started from.
+  useEffect(() => {
+    if (error)
+      toast(error, {
+        label: 'Settings',
+        run: () => navigate({name: 'settings'}),
+      });
+  }, [error]);
   // Signed in: the next signed-out spell starts with the popup again.
   useEffect(() => {
     if (signedIn) useStage.getState().to('popup');
@@ -112,6 +123,7 @@ export function SignInPopup() {
 /** Home's banner, after the popup's "Not now", until the device signs in. */
 export function SignInBanner() {
   const out = useGoogle(signedOut);
+  const error = useGoogle(s => s.error);
   const stage = useStage(s => s.stage);
   if (!out || stage !== 'banner') return null;
   return (
@@ -122,7 +134,7 @@ export function SignInBanner() {
       <LogIn size={16} aria-hidden className="shrink-0 text-warn" />
       <span className="flex-1 text-fg">
         <span className="font-medium text-strong">Signed out of Google.</span>{' '}
-        {PAUSED}
+        {error ?? PAUSED}
       </span>
       <button className="btn h-7" onClick={signIn}>
         Sign in

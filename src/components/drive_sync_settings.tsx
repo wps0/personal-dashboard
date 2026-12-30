@@ -6,7 +6,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {useState, type ReactNode} from 'react';
-import {DRIVE_SCOPE, useGoogle} from '../google/auth';
+import {DRIVE_SCOPE, NO_DRIVE, useGoogle} from '../google/auth';
 import {copyDetails, fileDetails, type FileDetails} from '../google/drive';
 import {formatClock, formatDateTime} from '../model/dates';
 import {SCHEMA_VERSION} from '../storage/codec';
@@ -28,6 +28,7 @@ export function DriveSyncSettings() {
   const setDriveSync = useGoogle(s => s.setDriveSync);
   const {status, lastSynced, fileId} = useSync();
   const conflicts = usePendingConflicts(s => s.conflicts.length);
+  const refused = useGoogle(s => !!s.error?.includes(NO_DRIVE));
 
   return (
     <div className="space-y-3">
@@ -62,6 +63,11 @@ export function DriveSyncSettings() {
       </label>
 
       {on && <Status status={status} lastSynced={lastSynced} />}
+      {!on && refused && (
+        <p role="alert" className="text-[13px] text-danger">
+          {NO_DRIVE} Turn it on again and tick Drive on Google’s page.
+        </p>
+      )}
       {on && fileId && <DriveFiles fileId={fileId} />}
       {conflicts > 0 && (
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-warn">
@@ -88,6 +94,7 @@ function Status({
   status: SyncStatus;
   lastSynced?: number;
 }) {
+  const error = useGoogle(s => s.error);
   const since = lastSynced ? ` Last synced at ${time(lastSynced)}.` : '';
   switch (status.kind) {
     case 'choose':
@@ -102,6 +109,11 @@ function Status({
           >
             Connect
           </button>
+          {error && (
+            <span role="alert" className="basis-full text-danger">
+              {error}
+            </span>
+          )}
         </Line>
       );
     case 'offline':

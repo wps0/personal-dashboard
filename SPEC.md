@@ -112,7 +112,10 @@ their default then, and stay as they are.
   outside), or a sign-in that didn't work out, a banner above Home's planned
   sessions takes over until the device signs in; its × hides it for the
   rest of this tab. Signing in starts over: the next spell opens with the
-  popup again.
+  popup again. A sign-in that failed says why, in a toast, the banner and
+  Settings: Google's window was closed or blocked, a permission wasn't
+  ticked, or the app was reloaded meanwhile (phones do that to a page behind
+  another one).
 - **Resizable** (from 1024px, see Layouts below): the handle between the
   calendar and the cards sets the cards' width (380px by default), and the
   one under the planned sessions sets their height (by default up to 55% of
